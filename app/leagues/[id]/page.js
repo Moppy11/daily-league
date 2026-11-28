@@ -4,6 +4,7 @@ import { q, q1 } from '@/lib/db';
 import { requireUser, userToday, gamesByIds } from '@/lib/auth';
 import { GAMES, formatScore, formatAvg } from '@/lib/games';
 import { addDays, isDate, weekStart, weekLabel, prettyDate } from '@/lib/dates';
+import { strengthFor } from '@/lib/handicap';
 import { weeklyWinners, weeklyWinCounts, leagueRecords, weekRecap, bestWorstLabels } from '@/lib/records';
 import WeeklyRecap from '@/app/WeeklyRecap';
 import { recentRecords } from '@/lib/moments';
@@ -30,6 +31,7 @@ export default async function LeaguePage({ params, searchParams }) {
 
   const today = await userToday();
   const thisWeek = weekStart(today);
+  const pct = `${Math.round(strengthFor(thisWeek) * 100)}%`;          // the handicap's strength this week
   await ensureRecap(data, thisWeek);
   const view = sp.view === 'all' ? 'all' : sp.view === 'handicap' && data.league.handicap_on ? 'handicap' : 'week';
   const date = isDate(sp.date) && sp.date <= today ? sp.date : today;
@@ -169,7 +171,7 @@ export default async function LeaguePage({ params, searchParams }) {
             <p className="handicap-big">You start this week on <b>{myStart < 0 ? `−${-myStart}` : '0'}</b></p>
             {set ? <p>The admin set your start for this league.</p>
               : mine && low !== null ? (myStart < 0
-                ? <p>You average <b>{mine.perDay.toFixed(1)}</b> points a day here and the lowest average is <b>{low.toFixed(1)}</b>, so you start {(mine.perDay - low).toFixed(1)} a day × 7 days × 75% behind.</p>
+                ? <p>You average <b>{mine.perDay.toFixed(1)}</b> points a day here and the lowest average is <b>{low.toFixed(1)}</b>, so you start {(mine.perDay - low).toFixed(1)} a day × 7 days × {pct} behind.</p>
                 : <p>You have the lowest average here ({mine.perDay.toFixed(1)} a day), so everyone else starts behind you. Go get them!</p>)
               : <p>You don&apos;t have 2 days of results here yet, so you start on 0. Your handicap is worked out from next Monday.</p>}
             <p className="muted small">{decides === 'handicap' ? '🏆 The Handicap table decides who wins the week here.' : '🏆 The real table still decides who wins the week here; the Handicap table is for bragging rights.'}</p>
@@ -203,7 +205,7 @@ export default async function LeaguePage({ params, searchParams }) {
                   <th title="Results posted">Played</th>
                   {view !== 'handicap' && <th title="Games won (best result of the day)">Wins</th>}
                   {view === 'all' ? <th title="Weeks finished top">Weeks won</th> : view === 'week' ? <th title="Points earned so far today">Today</th> : null}
-                  {view === 'handicap' && <th title="Where this player started the week: 75% of how far ahead of last place they finished last week">Start</th>}
+                  {view === 'handicap' && <th title={`Where this player started the week: ${pct} of how many more points a week they usually score than whoever scores least`}>Start</th>}
                   <th title="Total points">Points</th>
                 </tr>
               </thead>
@@ -249,13 +251,13 @@ export default async function LeaguePage({ params, searchParams }) {
                 <ol>
                   <li>Every Monday, each player&apos;s <b>average points per day</b> is worked out from the 4 weeks before (2 days played is enough).</li>
                   <li>Whoever averages the fewest points starts the week on <b>0</b>.</li>
-                  <li>Everyone else starts <b>behind</b>: 75% of the extra points they&apos;d usually score in a week compared with them.</li>
+                  <li>Everyone else starts <b>behind</b>: {pct} of the extra points they&apos;d usually score in a week compared with them.</li>
                   <li>Then the week plays out as normal: points add on top of your start. The <b>Start</b> column shows where each player began.</li>
                 </ol>
                 <p className="handicap-me">
                   {myOverride ? <>The admin set your start this week to <b>{shown}</b>.</>
                     : mine && base !== null ? (myStart < 0
-                      ? <>You average <b>{mine.perDay.toFixed(1)}</b> points a day and the lowest average is <b>{base.toFixed(1)}</b>, so you started on <b>{shown}</b> ({(mine.perDay - base).toFixed(1)} more a day × 7 days × 75%).</>
+                      ? <>You average <b>{mine.perDay.toFixed(1)}</b> points a day and the lowest average is <b>{base.toFixed(1)}</b>, so you started on <b>{shown}</b> ({(mine.perDay - base).toFixed(1)} more a day × 7 days × {pct}).</>
                       : <>You have the lowest average ({mine.perDay.toFixed(1)} a day), so you started on <b>0</b>. Everyone else is chasing you!</>)
                     : <>You don&apos;t have 2 days of results from before this week yet, so you started on <b>0</b>.</>}
                 </p>
@@ -501,7 +503,7 @@ export default async function LeaguePage({ params, searchParams }) {
                   <option value="handicap">The Handicap table</option>
                 </select>
               </label>
-              <p className="muted small">Starting scores are worked out every Monday from each player&apos;s average points per day over the 4 weeks before (minus 75% of the weekly gap to whoever scores least). To set one yourself, type how many points behind they start (0–500); leave it empty for the automatic one.</p>
+              <p className="muted small">Starting scores are worked out every Monday from each player&apos;s average points per day over the 4 weeks before (minus {pct} of the weekly gap to whoever scores least). To set one yourself, type how many points behind they start (0–500); leave it empty for the automatic one.</p>
               <div className="handicap-grid">
                 {members.map((m) => {
                   const o = overrides.find((x) => x.user_id === m.id);

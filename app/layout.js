@@ -52,7 +52,7 @@ export default async function RootLayout({ children }) {
         {intro && (
           <OncePopup flag="news:handicap" title="⚖️ New: the handicap system" link={{ href: '/leagues', label: 'See my leagues' }}>
             <p>So the best players can&apos;t run away with every week, each league now has a <b>Handicap table</b>.</p>
-            <p>Every Monday, everyone&apos;s average points per day is worked out. Whoever usually scores least starts the week on <b>0</b>; everyone else starts <b>behind</b>, by 75% of the extra points they&apos;d usually score in a week.</p>
+            <p>Every Monday, everyone&apos;s average points per day is worked out. Whoever usually scores least starts the week on <b>0</b>; everyone else starts <b>behind</b>, by 80% of the extra points they&apos;d usually score in a week.</p>
             <p>Then the week plays out as normal. Find it under <b>Handicap</b> on your league&apos;s table. Your league&apos;s admin decides whether it picks the weekly winner.</p>
           </OncePopup>
         )}

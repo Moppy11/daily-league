@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { builtin, formatScore, parseManual, expectedPuzzle, puzzleDate, detectGame } from '../lib/games.js';
+import { addDays } from '../lib/dates.js';
 import { rankDay, standings, withPositions } from '../lib/points.js';
 
 const p = (id, t) => builtin(id).parse(t);
@@ -340,8 +341,11 @@ test('handicap: starts from average points per day over the 4 weeks before', asy
     '2026-11-13': { cian: 18, b: 10, c: 9, d: 30 },   // d played once: not enough days to count
   };
   const { starts, form } = weeklyStarts(days, '2026-11-16');
-  // per day: cian 18, b 12, c 8 -> minus 0.75 × 7 × (avg - 8)
+  // per day: cian 18, b 12, c 8 -> minus 0.75 × 7 × (avg - 8) (a week before 30 Nov 2026 keeps 75%)
   assert.deepEqual(starts, { cian: -53, b: -21 });
+  // from 30 Nov 2026 it's 80%: the same form a week later starts 0.8 × 7 × 10 = 56 and 0.8 × 7 × 4 = 22.4 behind
+  const later = Object.fromEntries(Object.entries(days).map(([d, v]) => [addDays(d, 21), v]));
+  assert.deepEqual(weeklyStarts(later, '2026-12-07').starts, { cian: -56, b: -22 });
   assert.equal(form.c.days, 3);
   assert.equal(form.d, undefined);
   // days in or after the week itself never count, and days over 4 weeks old drop out
