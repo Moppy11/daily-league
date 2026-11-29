@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { q, q1 } from '@/lib/db';
 import Link from 'next/link';
-import { getUser, userToday, gamesByIds, canSeeStats, relationship } from '@/lib/auth';
+import { getUser, userToday, gamesByIds, canSeeStats, relationship, validZone } from '@/lib/auth';
 import { formatScore, formatAvg } from '@/lib/games';
 import { addDays, prettyDate, weekStart } from '@/lib/dates';
 import { loadLeague } from '@/lib/league';
@@ -105,7 +105,14 @@ export default async function Profile({ params, searchParams }) {
   }
 
   const today = await userToday();
-  const allScores = await q("select game_id, play_date, score, manual, position('🌟' in coalesce(raw, '')) > 0 as star from scores where user_id = $1 order by play_date", [person.id]);
+  // For badges: the pasted Krillion share, and when each result was posted in the player's own time zone.
+  const zone = (await q1('select tz from users where id = $1', [person.id]))?.tz;
+  const tz = zone && validZone(zone) ? zone : 'Europe/London';
+  const allScores = await q(
+    `select game_id, play_date, score, manual, position('🌟' in coalesce(raw, '')) > 0 as star,
+       case when game_id = 'krillion' then raw end as raw,
+       extract(hour from created_at at time zone $2)::int as hour, (created_at at time zone $2)::date::text as posted_day
+     from scores where user_id = $1 order by play_date, created_at`, [person.id, tz]);
   const games = await gamesByIds(allScores.map((s) => s.game_id));
   const scores = allScores.filter((s) => games[s.game_id]);   // results for games no longer on the site stay hidden
   const all = streaks(scores.map((s) => s.play_date), today);
@@ -155,7 +162,10 @@ export default async function Profile({ params, searchParams }) {
     if (won) weekWins.push({ name: l.league.name, won });
   }
   const totalWeekWins = weekWins.reduce((a, w) => a + w.won, 0);
-  const badges = earnedBadges(person.id, scores, myLeagues, totalWeekWins).sort((x, y) => y.earned - x.earned); // earned first
+  const laughs = await q1(
+    `select coalesce(max(n), 0)::int as n from (select count(*) as n from record_events e join record_laughs l on l.event_id = e.id
+     where e.user_id = $1 and e.kind = 'worst' group by e.id) x`, [person.id]);
+  const badges = earnedBadges(person.id, scores, myLeagues, totalWeekWins, { today, maxLaughs: laughs.n }).sort((x, y) => y.earned - x.earned); // earned first
   const got = badges.filter((b) => b.earned);
 
   return (

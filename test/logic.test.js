@@ -441,6 +441,33 @@ test('One in a Krillion badge: any 🌟, including past results', async () => {
   assert.equal(got([{ game_id: 'wordle', play_date: '2026-11-01', score: 2, star: true }]), false);
 });
 
+test('new badges: Krillion rows, habits and other games', async () => {
+  const { earnedBadges } = await import('../lib/badges.js');
+  const got = (scores, extra) => Object.fromEntries(earnedBadges(1, scores, [], 0, extra).map((b) => [b.id, b.earned]));
+  const k = (score, row, d = '2026-11-01', hour = 12) => ({ game_id: 'krillion', play_date: d, score, raw: `Krillion #1 🦐\n${score}\n\n${row}`, hour, posted_day: d });
+  let b = got([k(700, '🌟🌟🌟🌟🌟🌟🌟')]);
+  assert.equal(b.krillperfect, true); assert.equal(b.krilldeep, true); assert.equal(b.krillclown, false);
+  b = got([k(105, '🤡🤡🤡🐟⬛🫧🤡')]);
+  assert.equal(b.krillclown, true); assert.equal(b.krilldeep, false);
+  // 25 stars over four dives
+  b = got([k(700, '🌟🌟🌟🌟🌟🌟🌟'), k(700, '🌟🌟🌟🌟🌟🌟🌟'), k(700, '🌟🌟🌟🌟🌟🌟🌟'), k(445, '🦑🏮🐟🌟🦑🫧🌟')]);
+  assert.equal(b.krillstars, false);                                  // 23
+  b = got([k(700, '🌟🌟🌟🌟🌟🌟🌟'), k(700, '🌟🌟🌟🌟🌟🌟🌟'), k(700, '🌟🌟🌟🌟🌟🌟🌟'), k(560, '🌟🏮🌟🦑🏮🐟🌟')]);
+  assert.equal(b.krillstars, false);                                  // 24: one short
+  b = got([k(700, '🌟🌟🌟🌟🌟🌟🌟'), k(700, '🌟🌟🌟🌟🌟🌟🌟'), k(700, '🌟🌟🌟🌟🌟🌟🌟'), k(645, '🌟🌟🏮🌟🦑🌟🌟')]);
+  assert.equal(b.krillstars, true);                                   // 26
+  // comeback: five dives around 300, then 460
+  const days = ['01', '02', '03', '04', '05', '06'].map((d) => `2026-11-${d}`);
+  b = got([...[300, 290, 310, 300, 300].map((v, i) => ({ game_id: 'krillion', play_date: days[i], score: v })), { game_id: 'krillion', play_date: days[5], score: 460 }]);
+  assert.equal(b.krillcomeback, true);
+  // habits: 7 early mornings
+  b = got(days.concat(['2026-11-07']).map((d) => ({ game_id: 'wordle', play_date: d, score: 3, hour: 7, posted_day: d })));
+  assert.equal(b.earlybird, true); assert.equal(b.nightowl, false);
+  // other games and laughs
+  b = got([{ game_id: 'kabloom', play_date: '2026-11-01', score: 7 }, { game_id: 'connections', play_date: '2026-11-01', score: 0 }], { maxLaughs: 5 });
+  assert.equal(b.kaboom, true); assert.equal(b.flawless, true); assert.equal(b.laughs, true);
+});
+
 test('counts read in the singular for one', () => {
   assert.equal(formatScore(builtin('connections'), 1), '1 mistake');
   assert.equal(formatScore(builtin('connections'), 2), '2 mistakes');
