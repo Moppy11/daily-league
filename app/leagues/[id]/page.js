@@ -239,7 +239,7 @@ export default async function LeaguePage({ params, searchParams }) {
                         </td>
                       ) : null}
                     {view === 'handicap' && (
-                      <td className={r.bonus ? 'minus-cell' : 'muted'} title={formNow[r.user.id] ? `Averages ${avg(formNow[r.user.id]).toFixed(1)} points ${per} (${formNow[r.user.id].days} days played ${perGame ? 'in this league so far' : 'in the 4 weeks before Monday'})` : 'Not enough days played yet'}>
+                      <td className={r.bonus ? 'minus-cell' : 'muted'} title={formNow[r.user.id] ? `Averages ${avg(formNow[r.user.id]).toFixed(1)} points ${per} (${formNow[r.user.id].days} days played in the ${perGame ? '3' : '4'} weeks before Monday)` : 'Not enough days played yet'}>
                         {r.bonus ? `−${-r.bonus}` : '0'}
                         {formNow[r.user.id] && <small className="muted form-line">{avg(formNow[r.user.id]).toFixed(1)} {per} · {formNow[r.user.id].days}d</small>}
                       </td>
@@ -261,7 +261,7 @@ export default async function LeaguePage({ params, searchParams }) {
                 <summary>⚖️ How the handicap works</summary>
                 <p>So every week is winnable, not just for the best player. The better you usually score, the further behind you start.</p>
                 <ol>
-                  <li>Every Monday, each player&apos;s <b>average points {perGame ? 'per game' : 'per day'}</b> is worked out from {perGame ? 'every day they\'ve played in this league' : 'the 4 weeks before'} (2 days played is enough).{perGame ? ' Per game, so skipping a game or two never lowers it.' : thisWeek < '2026-11-30' ? <> <b>From Mon 30 Nov it&apos;s per game, from every day they&apos;ve played here</b>, so skipping a game or two won&apos;t lower it.</> : null}</li>
+                  <li>Every Monday, each player&apos;s <b>average points {perGame ? 'per game' : 'per day'}</b> is worked out from the {perGame ? '3' : '4'} weeks before, so it follows recent form (2 days played is enough).{perGame ? ' Per game, so skipping a game or two never lowers it.' : thisWeek < '2026-11-30' ? <> <b>From Mon 30 Nov it&apos;s per game, over the last 3 weeks</b>, so skipping a game or two won&apos;t lower it.</> : null}</li>
                   <li>Whoever averages the fewest points starts the week on <b>0</b>.</li>
                   <li>Everyone else starts <b>behind</b>: {pct} of the extra points they&apos;d usually score in a week compared with them{perGame ? <> (the gap {per} × the {hcapGames.toFixed(1)} games a day this league&apos;s players usually post × 7)</> : null}.
                     {thisWeek < STRENGTH_FROM
@@ -519,7 +519,7 @@ export default async function LeaguePage({ params, searchParams }) {
                   <option value="handicap">The Handicap table</option>
                 </select>
               </label>
-              <p className="muted small">Starting scores are worked out every Monday from each player&apos;s average points per game over every day they&apos;ve played here (minus {pct} of the weekly gap to whoever scores least). To set one yourself, type how many points behind they start (0–500); leave it empty for the automatic one.</p>
+              <p className="muted small">Starting scores are worked out every Monday from each player&apos;s average points per game over the 3 weeks before (minus {pct} of the weekly gap to whoever scores least). To set one yourself, type how many points behind they start (0–500); leave it empty for the automatic one.</p>
               <div className="handicap-grid">
                 {members.map((m) => {
                   const o = overrides.find((x) => x.user_id === m.id);

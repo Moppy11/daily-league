@@ -363,8 +363,9 @@ test('handicap: starts from average points per day over the 4 weeks before', asy
   assert.equal(form.d, undefined);
   // days in or after the week itself never count, and days over 4 weeks old drop out
   assert.deepEqual(weeklyStarts(days, '2026-11-12').starts, {});
-  // (from 30 Nov 2026 every earlier day counts, however old)
-  assert.deepEqual(Object.keys(weeklyStarts(days, '2026-12-28').form).sort(), ['b', 'c', 'cian']);
+  assert.deepEqual(weeklyStarts(days, '2026-12-28').starts, {});
+  // from 30 Nov 2026 only the 3 weeks before count: 11-13 Nov is out of reach for the week of 7 Dec
+  assert.deepEqual(weeklyStarts(days, '2026-12-07').form, {});
 });
 
 test('handicap starting scores count in full in that week\'s table', () => {
