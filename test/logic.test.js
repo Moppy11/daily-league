@@ -407,6 +407,30 @@ test('games vote: the admin can put any game in or out whatever the votes say', 
   assert.deepEqual([r3.inIds.length, r3.tied], [10, []]);
 });
 
+test('level on points: most game wins ranks higher and takes the week', async () => {
+  const { leaders } = await import('../lib/points.js');
+  const { weeklyWinners } = await import('../lib/records.js');
+  const members = [{ id: 1, display_name: 'A' }, { id: 2, display_name: 'B' }, { id: 3, display_name: 'C' }];
+  const games = { wordle: builtin('wordle'), connections: builtin('connections') };
+  const s = (user_id, game_id, play_date, score) => ({ user_id, game_id, play_date, score });
+  // Mon: A wins Wordle (10) and B wins Connections (10); Tue: B wins Wordle, A second (7); C plays both days
+  const scores = [
+    s(1, 'wordle', '2026-11-23', 2), s(2, 'wordle', '2026-11-23', 4), s(3, 'wordle', '2026-11-23', 5),
+    s(1, 'connections', '2026-11-23', 3), s(2, 'connections', '2026-11-23', 0), s(3, 'connections', '2026-11-23', 4),
+    s(1, 'wordle', '2026-11-24', 3), s(2, 'wordle', '2026-11-24', 2), s(3, 'wordle', '2026-11-24', 4),
+    s(1, 'connections', '2026-11-24', 0), s(2, 'connections', '2026-11-24', 2), s(3, 'connections', '2026-11-24', 1),
+  ];
+  const t = withPositions(standings(scores, games, members));
+  // three players level on 30 points: the two with 6 wins share 1st, the one with 4 wins is 3rd
+  const tied = withPositions([{ user: { id: 1 }, total: 30, wins: 4 }, { user: { id: 2 }, total: 30, wins: 6 }, { user: { id: 3 }, total: 30, wins: 6 }]
+    .sort((a, b) => b.total - a.total || b.wins - a.wins));
+  assert.deepEqual(tied.map((r) => [r.user.id, r.pos]), [[2, 1], [3, 1], [1, 3]]);
+  assert.deepEqual(leaders(tied).map((r) => r.user.id), [2, 3]);
+  assert.equal(t[0].pos, 1);
+  const w = weeklyWinners(scores, games, members, '2026-11-30');
+  assert.deepEqual(w[0].winners.map((u) => u.id), [t[0].user.id]);
+});
+
 test('counts read in the singular for one', () => {
   assert.equal(formatScore(builtin('connections'), 1), '1 mistake');
   assert.equal(formatScore(builtin('connections'), 2), '2 mistakes');

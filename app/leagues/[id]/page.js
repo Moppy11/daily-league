@@ -285,7 +285,7 @@ export default async function LeaguePage({ params, searchParams }) {
             );
           })()}
           <p className="muted small">
-            {view !== 'all' ? `Week of ${weekLabel(thisWeek)}. Resets every Monday; top on Sunday night wins the week. ` : ''}
+            {view !== 'all' ? `Week of ${weekLabel(thisWeek)}. Resets every Monday; top on Sunday night wins the week (level on points? most wins takes it). ` : ''}
             {view === 'handicap' && <>⚖️ Starts are set every Monday (see How the handicap works). </>}
             {league.handicap_on && view !== 'all' && <>🏆 The <b>{decides === 'handicap' ? 'Handicap' : 'This week'}</b> table decides the weekly winner. </>}
             Each game, each day: 1st {POINTS[0]} pts, then {POINTS.slice(1).join(', ')}, and 1 for playing. Today&apos;s games reset at midnight.
