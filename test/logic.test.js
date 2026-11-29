@@ -407,6 +407,13 @@ test('games vote: the admin can put any game in or out whatever the votes say', 
   assert.deepEqual([r3.inIds.length, r3.tied], [10, []]);
 });
 
+test('counts read in the singular for one', () => {
+  assert.equal(formatScore(builtin('connections'), 1), '1 mistake');
+  assert.equal(formatScore(builtin('connections'), 2), '2 mistakes');
+  assert.equal(formatScore(builtin('strands'), 1), '1 hint');
+  assert.equal(formatScore(builtin('contexto'), 1), '1 guess');
+});
+
 test('Farflung, Plain and Kabloom', () => {
   const ff = 'Farflung #52 · 210/500 km\nRare · Rare · Rare · Miss · Miss\nhttps://farflung.game/s/vhwszh?e=52';
   assert.deepEqual(p('farflung', ff), { puzzleNo: 52, score: 210 });
