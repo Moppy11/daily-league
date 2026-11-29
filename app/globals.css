@@ -489,4 +489,3 @@ a.play-chip:hover { border-color: var(--accent); }
 }
 .brand { white-space: nowrap; }
 label .optional { font-weight: 400; color: var(--muted); }
-.medal-col { width: 2.4em; text-align: center; }

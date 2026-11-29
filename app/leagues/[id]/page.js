@@ -204,12 +204,8 @@ export default async function LeaguePage({ params, searchParams }) {
                 <tr>
                   <th title="Position in the league"><span className="wide-only">Position</span><span className="narrow-only">Rank</span></th>
                   <th className="left">Player</th>
-                  <th title="Results posted" className={view === 'handicap' ? '' : 'wide-only'}>Played</th>
-                  {view !== 'handicap' && <>
-                    <th title="Wins: best result of the day in a game" className="medal-col">🥇</th>
-                    <th title="Second places" className="medal-col">🥈</th>
-                    <th title="Third places" className="medal-col">🥉</th>
-                  </>}
+                  <th title="Results posted">Played</th>
+                  {view !== 'handicap' && <th title="Games won (best result of the day)">Wins</th>}
                   {view === 'all' ? <th title="Weeks finished top">Weeks won</th> : view === 'week' ? <th title="Points earned so far today, and how many of today's games each player has posted">Today</th> : null}
                   {view === 'handicap' && <th title={`Where this player started the week: ${pct} of how many more points a week they usually score than whoever scores least`}>Start</th>}
                   <th title="Total points">Points</th>
@@ -227,12 +223,8 @@ export default async function LeaguePage({ params, searchParams }) {
                       )}
                     </td>
                     <td className="left name"><Link href={`/u/${r.user.username}`}>{r.user.display_name}</Link></td>
-                    <td className={view === 'handicap' ? '' : 'wide-only'}>{r.played}</td>
-                    {view !== 'handicap' && <>
-                      <td className="medal-col">{r.wins || <span className="muted">–</span>}</td>
-                      <td className="medal-col">{r.seconds || <span className="muted">–</span>}</td>
-                      <td className="medal-col">{r.thirds || <span className="muted">–</span>}</td>
-                    </>}
+                    <td>{r.played}</td>
+                    {view !== 'handicap' && <td>{r.wins}</td>}
                     {view === 'all'
                       ? <td>{weekWins[r.user.id] ?? <span className="muted">–</span>}</td>
                       : view === 'week' ? (
