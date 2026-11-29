@@ -105,7 +105,7 @@ export default async function Profile({ params, searchParams }) {
   }
 
   const today = await userToday();
-  const allScores = await q('select game_id, play_date, score, manual from scores where user_id = $1 order by play_date', [person.id]);
+  const allScores = await q("select game_id, play_date, score, manual, position('🌟' in coalesce(raw, '')) > 0 as star from scores where user_id = $1 order by play_date", [person.id]);
   const games = await gamesByIds(allScores.map((s) => s.game_id));
   const scores = allScores.filter((s) => games[s.game_id]);   // results for games no longer on the site stay hidden
   const all = streaks(scores.map((s) => s.play_date), today);

@@ -431,6 +431,16 @@ test('level on points: most game wins ranks higher and takes the week', async ()
   assert.deepEqual(w[0].winners.map((u) => u.id), [t[0].user.id]);
 });
 
+test('One in a Krillion badge: any 🌟, including past results', async () => {
+  const { earnedBadges } = await import('../lib/badges.js');
+  const got = (scores) => earnedBadges(1, scores, [], 0).find((b) => b.id === 'krill700').earned;
+  const k = (score, star = false) => ({ game_id: 'krillion', play_date: '2026-11-01', score, star });
+  assert.equal(got([k(265, true)]), true);       // a pasted share with one 🌟 in it
+  assert.equal(got([k(596)]), true);             // typed by hand, but over 595 needs a 🌟
+  assert.equal(got([k(595)]), false);            // seven 🏮 at most: no star needed
+  assert.equal(got([{ game_id: 'wordle', play_date: '2026-11-01', score: 2, star: true }]), false);
+});
+
 test('counts read in the singular for one', () => {
   assert.equal(formatScore(builtin('connections'), 1), '1 mistake');
   assert.equal(formatScore(builtin('connections'), 2), '2 mistakes');
