@@ -19,14 +19,14 @@ export default async function Page({ searchParams }) {
           <input name="username" required autoCapitalize="none" autoComplete="username" />
         </label>
         <label>Display name
-          <input name="display_name" maxLength={30} placeholder="What friends see" />
-        </label>
-        <label>Email
-          <input name="email" type="email" required maxLength={254} autoComplete="email" autoCapitalize="none" />
-          <small className="muted">Only used to reset your password. Never shown to other players.</small>
+          <input name="display_name" required maxLength={30} placeholder="What friends see" />
         </label>
         <label>Password
           <input name="password" type="password" required minLength={8} autoComplete="new-password" />
+        </label>
+        <label><span>Email <span className="optional">(optional)</span></span>
+          <input name="email" type="email" maxLength={254} autoComplete="email" autoCapitalize="none" />
+          <small className="muted">Only used for account recovery, if you ever forget your password. Never shown to other players.</small>
         </label>
         <Submit>Create your account</Submit>
       </form>

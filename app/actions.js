@@ -43,22 +43,24 @@ export async function previewResult(text) {
 
 export async function signup(fd) {
   const username = str(fd, 'username').toLowerCase();
-  const display = str(fd, 'display_name') || username;
+  const display = str(fd, 'display_name');
   const email = str(fd, 'email').toLowerCase();
   const password = String(fd.get('password') ?? '');
   const next = safeNext(str(fd, 'next'));
   const back = `/signup?next=${encodeURIComponent(next)}`;
   if (!/^[a-z0-9_]{3,20}$/.test(username)) fail(back, 'Username must be 3–20 letters, numbers or underscores.');
-  if (!validEmail(email)) fail(back, 'Enter a valid email address.');
+  if (!display) fail(back, 'Choose a display name.');
+  // Email is optional: it's only used to reset a forgotten password.
+  if (email && !validEmail(email)) fail(back, 'Enter a valid email address, or leave it empty.');
   if (password.length < 8) fail(back, 'Password must be at least 8 characters.');
   if (display.length > 30) fail(back, 'Display name is too long.');
   if (await q1('select 1 from users where username = $1', [username])) fail(back, 'That username is taken.');
   const emailTaken = 'An account already uses that email. Log in, or reset your password from the log-in page.';
-  if (await q1('select 1 from users where lower(email) = $1', [email])) fail(back, emailTaken);
+  if (email && await q1('select 1 from users where lower(email) = $1', [email])) fail(back, emailTaken);
   const hash = await bcrypt.hash(password, 10);
   const user = await q1(
     'insert into users (username, display_name, pass_hash, email) values ($1, $2, $3, $4) on conflict do nothing returning id',
-    [username, display, hash, email]
+    [username, display, hash, email || null]
   );
   // Someone else took the username or email in the moment between the checks and the insert.
   if (!user) fail(back, (await q1('select 1 from users where username = $1', [username])) ? 'That username is taken.' : emailTaken);

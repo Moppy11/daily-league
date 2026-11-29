@@ -4,7 +4,7 @@ import { q, q1 } from '@/lib/db';
 import { requireUser, userToday, gamesByIds } from '@/lib/auth';
 import { GAMES, formatScore, formatAvg } from '@/lib/games';
 import { addDays, isDate, weekStart, weekLabel, prettyDate } from '@/lib/dates';
-import { strengthFor } from '@/lib/handicap';
+import { strengthFor, STRENGTH, STRENGTH_FROM } from '@/lib/handicap';
 import { weeklyWinners, weeklyWinCounts, leagueRecords, weekRecap, bestWorstLabels } from '@/lib/records';
 import WeeklyRecap from '@/app/WeeklyRecap';
 import { recentRecords } from '@/lib/moments';
@@ -60,7 +60,9 @@ export default async function LeaguePage({ params, searchParams }) {
   // Where everyone stood before today's results, for the up and down arrows.
   const before = Object.fromEntries(withPositions(standings(inView.filter((s) => s.play_date < today), games, members, rule)).map((r) => [r.user.id, r.pos]));
   const anyToday = inView.some((s) => s.play_date === today);
-  const todayPts = Object.fromEntries(standings(scores.filter((s) => s.play_date === today), games, members, opts.all).map((r) => [r.user.id, r.played ? r.total : null]));
+  const todayRows = standings(scores.filter((s) => s.play_date === today), games, members, opts.all);
+  const todayPts = Object.fromEntries(todayRows.map((r) => [r.user.id, r.played ? r.total : null]));
+  const todayPlayed = Object.fromEntries(todayRows.map((r) => [r.user.id, r.played]));   // games posted today
   const champions = weeklyWinners(scores, games, members, thisWeek, opts.win);
   const weekWins = weeklyWinCounts(champions);
   const records = leagueRecords(scores, games, members, thisWeek, opts);
@@ -202,9 +204,13 @@ export default async function LeaguePage({ params, searchParams }) {
                 <tr>
                   <th title="Position in the league"><span className="wide-only">Position</span><span className="narrow-only">Rank</span></th>
                   <th className="left">Player</th>
-                  <th title="Results posted">Played</th>
-                  {view !== 'handicap' && <th title="Games won (best result of the day)">Wins</th>}
-                  {view === 'all' ? <th title="Weeks finished top">Weeks won</th> : view === 'week' ? <th title="Points earned so far today">Today</th> : null}
+                  <th title="Results posted" className={view === 'handicap' ? '' : 'wide-only'}>Played</th>
+                  {view !== 'handicap' && <>
+                    <th title="Wins: best result of the day in a game" className="medal-col">🥇</th>
+                    <th title="Second places" className="medal-col">🥈</th>
+                    <th title="Third places" className="medal-col">🥉</th>
+                  </>}
+                  {view === 'all' ? <th title="Weeks finished top">Weeks won</th> : view === 'week' ? <th title="Points earned so far today, and how many of today's games each player has posted">Today</th> : null}
                   {view === 'handicap' && <th title={`Where this player started the week: ${pct} of how many more points a week they usually score than whoever scores least`}>Start</th>}
                   <th title="Total points">Points</th>
                 </tr>
@@ -221,11 +227,20 @@ export default async function LeaguePage({ params, searchParams }) {
                       )}
                     </td>
                     <td className="left name"><Link href={`/u/${r.user.username}`}>{r.user.display_name}</Link></td>
-                    <td>{r.played}</td>
-                    {view !== 'handicap' && <td>{r.wins}</td>}
+                    <td className={view === 'handicap' ? '' : 'wide-only'}>{r.played}</td>
+                    {view !== 'handicap' && <>
+                      <td className="medal-col">{r.wins || <span className="muted">–</span>}</td>
+                      <td className="medal-col">{r.seconds || <span className="muted">–</span>}</td>
+                      <td className="medal-col">{r.thirds || <span className="muted">–</span>}</td>
+                    </>}
                     {view === 'all'
                       ? <td>{weekWins[r.user.id] ?? <span className="muted">–</span>}</td>
-                      : view === 'week' ? <td className={todayPts[r.user.id] ? 'plus-cell' : 'muted'}>{todayPts[r.user.id] ? `+${todayPts[r.user.id]}` : '–'}</td> : null}
+                      : view === 'week' ? (
+                        <td className={todayPts[r.user.id] ? 'plus-cell' : 'muted'} title={`${todayPlayed[r.user.id] ?? 0} of ${gameList.length} games played today`}>
+                          {todayPts[r.user.id] ? `+${todayPts[r.user.id]}` : '–'}
+                          <small className="muted form-line">{todayPlayed[r.user.id] ?? 0}/{gameList.length} played</small>
+                        </td>
+                      ) : null}
                     {view === 'handicap' && (
                       <td className={r.bonus ? 'minus-cell' : 'muted'} title={formNow[r.user.id] ? `Averages ${formNow[r.user.id].perDay.toFixed(1)} points a day (${formNow[r.user.id].days} days played in the 4 weeks before Monday)` : 'Not enough days played yet'}>
                         {r.bonus ? `−${-r.bonus}` : '0'}
@@ -251,7 +266,11 @@ export default async function LeaguePage({ params, searchParams }) {
                 <ol>
                   <li>Every Monday, each player&apos;s <b>average points per day</b> is worked out from the 4 weeks before (2 days played is enough).</li>
                   <li>Whoever averages the fewest points starts the week on <b>0</b>.</li>
-                  <li>Everyone else starts <b>behind</b>: {pct} of the extra points they&apos;d usually score in a week compared with them.</li>
+                  <li>Everyone else starts <b>behind</b>: {pct} of the extra points they&apos;d usually score in a week compared with them.
+                    {thisWeek < STRENGTH_FROM
+                      ? <> <b>From {prettyDate(STRENGTH_FROM)} this goes up to {Math.round(STRENGTH * 100)}%.</b></>
+                      : thisWeek < addDays(STRENGTH_FROM, 28) && <> <b>Now {Math.round(STRENGTH * 100)}%</b> (it was 75% before {prettyDate(STRENGTH_FROM)}).</>}
+                  </li>
                   <li>Then the week plays out as normal: points add on top of your start. The <b>Start</b> column shows where each player began.</li>
                 </ol>
                 <p className="handicap-me">
