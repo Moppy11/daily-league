@@ -24,7 +24,7 @@ export default async function LeaguePage({ params, searchParams }) {
   const user = await requireUser(`/leagues/${id}`);
   const data = /^\d+$/.test(id) ? await loadLeague(Number(id), await userToday()) : null;
   if (!data) notFound();
-  const { league, members, games, liveGames, plan, scores, weights, opts, penalties, thisWeekHandicap, autoNow, formNow, overrides } = data;
+  const { league, members, games, liveGames, plan, scores, weights, opts, penalties, thisWeekHandicap, autoNow, formNow, hcapGames, overrides } = data;
   if (!members.some((m) => m.id === user.id)) {
     return <section className="card narrow"><h1>{league.name}</h1><p>You&apos;re not a member of this league. Ask a member for the invite link.</p></section>;
   }
@@ -32,6 +32,11 @@ export default async function LeaguePage({ params, searchParams }) {
   const today = await userToday();
   const thisWeek = weekStart(today);
   const pct = `${Math.round(strengthFor(thisWeek) * 100)}%`;          // the handicap's strength this week
+  // From 30 Nov 2026 the handicap averages points per game; before that, per day.
+  const perGame = Object.values(formNow)[0]?.mode === 'game';
+  const avg = (f) => (perGame ? f.perGame : f.perDay);
+  const per = perGame ? 'a game' : 'a day';
+  const sum = (gap) => perGame ? `${gap.toFixed(1)} more a game × ${hcapGames.toFixed(1)} games a day × 7 days × ${pct}` : `${gap.toFixed(1)} more a day × 7 days × ${pct}`;
   await ensureRecap(data, thisWeek);
   const view = sp.view === 'all' ? 'all' : sp.view === 'handicap' && data.league.handicap_on ? 'handicap' : 'week';
   const date = isDate(sp.date) && sp.date <= today ? sp.date : today;
@@ -165,7 +170,7 @@ export default async function LeaguePage({ params, searchParams }) {
       ))}
       {hcapPopup && (() => {
         const myStart = thisWeekHandicap[user.id] ?? 0, mine = formNow[user.id], ids = Object.keys(formNow);
-        const low = ids.length ? Math.min(...ids.map((i) => formNow[i].perDay)) : null;
+        const low = ids.length ? Math.min(...ids.map((i) => avg(formNow[i]))) : null;
         const set = overrides.some((o) => o.user_id === user.id);
         return (
           <OncePopup layer={65} flag={`league-hcap:${league.id}`} title={`⚖️ Your handicap in ${league.name}`} tone={myStart < 0 ? 'bad' : 'good'}
@@ -173,8 +178,8 @@ export default async function LeaguePage({ params, searchParams }) {
             <p className="handicap-big">You start this week on <b>{myStart < 0 ? `−${-myStart}` : '0'}</b></p>
             {set ? <p>The admin set your start for this league.</p>
               : mine && low !== null ? (myStart < 0
-                ? <p>You average <b>{mine.perDay.toFixed(1)}</b> points a day here and the lowest average is <b>{low.toFixed(1)}</b>, so you start {(mine.perDay - low).toFixed(1)} a day × 7 days × {pct} behind.</p>
-                : <p>You have the lowest average here ({mine.perDay.toFixed(1)} a day), so everyone else starts behind you. Go get them!</p>)
+                ? <p>You average <b>{avg(mine).toFixed(1)}</b> points {per} here and the lowest average is <b>{low.toFixed(1)}</b>, so you start {sum(avg(mine) - low)} behind.</p>
+                : <p>You have the lowest average here ({avg(mine).toFixed(1)} {per}), so everyone else starts behind you. Go get them!</p>)
               : <p>You don&apos;t have 2 days of results here yet, so you start on 0. Your handicap is worked out from next Monday.</p>}
             <p className="muted small">{decides === 'handicap' ? '🏆 The Handicap table decides who wins the week here.' : '🏆 The real table still decides who wins the week here; the Handicap table is for bragging rights.'}</p>
           </OncePopup>
@@ -234,9 +239,9 @@ export default async function LeaguePage({ params, searchParams }) {
                         </td>
                       ) : null}
                     {view === 'handicap' && (
-                      <td className={r.bonus ? 'minus-cell' : 'muted'} title={formNow[r.user.id] ? `Averages ${formNow[r.user.id].perDay.toFixed(1)} points a day (${formNow[r.user.id].days} days played in the 4 weeks before Monday)` : 'Not enough days played yet'}>
+                      <td className={r.bonus ? 'minus-cell' : 'muted'} title={formNow[r.user.id] ? `Averages ${avg(formNow[r.user.id]).toFixed(1)} points ${per} (${formNow[r.user.id].days} days played in the 4 weeks before Monday)` : 'Not enough days played yet'}>
                         {r.bonus ? `−${-r.bonus}` : '0'}
-                        {formNow[r.user.id] && <small className="muted form-line">{formNow[r.user.id].perDay.toFixed(1)} a day · {formNow[r.user.id].days}d</small>}
+                        {formNow[r.user.id] && <small className="muted form-line">{avg(formNow[r.user.id]).toFixed(1)} {per} · {formNow[r.user.id].days}d</small>}
                       </td>
                     )}
                     <td className="pts-cell">{r.total < 0 ? `−${-r.total}` : r.total}{r.penalty > 0 && <small className="penalty" title={`${r.penalty} points taken off by the admin`}> −{r.penalty}</small>}</td>
@@ -248,7 +253,7 @@ export default async function LeaguePage({ params, searchParams }) {
           {view === 'handicap' && (() => {
             // "How it works", with this player's own numbers.
             const ids = Object.keys(formNow);
-            const base = ids.length ? Math.min(...ids.map((i) => formNow[i].perDay)) : null;
+            const base = ids.length ? Math.min(...ids.map((i) => avg(formNow[i]))) : null;
             const mine = formNow[user.id], myOverride = overrides.find((o) => o.user_id === user.id);
             const myStart = thisWeekHandicap[user.id] ?? 0, shown = myStart < 0 ? `−${-myStart}` : '0';
             return (
@@ -256,9 +261,9 @@ export default async function LeaguePage({ params, searchParams }) {
                 <summary>⚖️ How the handicap works</summary>
                 <p>So every week is winnable, not just for the best player. The better you usually score, the further behind you start.</p>
                 <ol>
-                  <li>Every Monday, each player&apos;s <b>average points per day</b> is worked out from the 4 weeks before (2 days played is enough).</li>
+                  <li>Every Monday, each player&apos;s <b>average points {perGame ? 'per game' : 'per day'}</b> is worked out from the 4 weeks before (2 days played is enough).{perGame ? ' Per game, so skipping a game or two never lowers it.' : thisWeek < '2026-11-30' ? <> <b>From Mon 30 Nov it&apos;s per game</b>, so skipping a game or two won&apos;t lower it.</> : null}</li>
                   <li>Whoever averages the fewest points starts the week on <b>0</b>.</li>
-                  <li>Everyone else starts <b>behind</b>: {pct} of the extra points they&apos;d usually score in a week compared with them.
+                  <li>Everyone else starts <b>behind</b>: {pct} of the extra points they&apos;d usually score in a week compared with them{perGame ? <> (the gap {per} × the {hcapGames.toFixed(1)} games a day this league&apos;s players usually post × 7)</> : null}.
                     {thisWeek < STRENGTH_FROM
                       ? <> <b>From {prettyDate(STRENGTH_FROM)} this goes up to {Math.round(STRENGTH * 100)}%.</b></>
                       : thisWeek < addDays(STRENGTH_FROM, 28) && <> <b>Now {Math.round(STRENGTH * 100)}%</b> (it was 75% before {prettyDate(STRENGTH_FROM)}).</>}
@@ -268,8 +273,8 @@ export default async function LeaguePage({ params, searchParams }) {
                 <p className="handicap-me">
                   {myOverride ? <>The admin set your start this week to <b>{shown}</b>.</>
                     : mine && base !== null ? (myStart < 0
-                      ? <>You average <b>{mine.perDay.toFixed(1)}</b> points a day and the lowest average is <b>{base.toFixed(1)}</b>, so you started on <b>{shown}</b> ({(mine.perDay - base).toFixed(1)} more a day × 7 days × {pct}).</>
-                      : <>You have the lowest average ({mine.perDay.toFixed(1)} a day), so you started on <b>0</b>. Everyone else is chasing you!</>)
+                      ? <>You average <b>{avg(mine).toFixed(1)}</b> points {per} and the lowest average is <b>{base.toFixed(1)}</b>, so you started on <b>{shown}</b> ({sum(avg(mine) - base)}).</>
+                      : <>You have the lowest average ({avg(mine).toFixed(1)} {per}), so you started on <b>0</b>. Everyone else is chasing you!</>)
                     : <>You don&apos;t have 2 days of results from before this week yet, so you started on <b>0</b>.</>}
                 </p>
                 <p className="muted small">
@@ -507,14 +512,14 @@ export default async function LeaguePage({ params, searchParams }) {
             </label>
             <fieldset>
               <legend>⚖️ Handicap</legend>
-              <label className="check"><input type="checkbox" name="handicap_on" defaultChecked={league.handicap_on} /> Show a Handicap table: the more points a day you usually score, the further behind you start the week</label>
+              <label className="check"><input type="checkbox" name="handicap_on" defaultChecked={league.handicap_on} /> Show a Handicap table: the more points a game you usually score, the further behind you start the week</label>
               <label>Weekly winner from
                 <select name="winner_table" defaultValue={league.winner_table}>
                   <option value="scratch">The real table (This week)</option>
                   <option value="handicap">The Handicap table</option>
                 </select>
               </label>
-              <p className="muted small">Starting scores are worked out every Monday from each player&apos;s average points per day over the 4 weeks before (minus {pct} of the weekly gap to whoever scores least). To set one yourself, type how many points behind they start (0–500); leave it empty for the automatic one.</p>
+              <p className="muted small">Starting scores are worked out every Monday from each player&apos;s average points per game over the 4 weeks before (minus {pct} of the weekly gap to whoever scores least). To set one yourself, type how many points behind they start (0–500); leave it empty for the automatic one.</p>
               <div className="handicap-grid">
                 {members.map((m) => {
                   const o = overrides.find((x) => x.user_id === m.id);

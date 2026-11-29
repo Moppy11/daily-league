@@ -346,6 +346,19 @@ test('handicap: starts from average points per day over the 4 weeks before', asy
   // from 30 Nov 2026 it's 80%: the same form a week later starts 0.8 × 7 × 10 = 56 and 0.8 × 7 × 4 = 22.4 behind
   const later = Object.fromEntries(Object.entries(days).map(([d, v]) => [addDays(d, 21), v]));
   assert.deepEqual(weeklyStarts(later, '2026-12-07').starts, { cian: -56, b: -22 });
+  // From 30 Nov 2026 with a game count it's per game: skipping games no longer lowers your average.
+  // A plays 4 games a day at 8 points a game; B plays 2 games some days at 8 a game; C 4 games at 4 a game.
+  const pg = { '2026-12-01': { a: { pts: 32, n: 4 }, b: { pts: 16, n: 2 }, c: { pts: 16, n: 4 } },
+               '2026-12-02': { a: { pts: 32, n: 4 }, b: { pts: 32, n: 4 }, c: { pts: 16, n: 4 } } };
+  const r = weeklyStarts(pg, '2026-12-07');
+  assert.equal(r.form.a.mode, 'game');
+  assert.equal(r.form.b.perGame, 8);                     // same per game as A, despite the short day
+  assert.equal(r.gamesADay, 22 / 6);                     // 22 results over 6 player-days
+  assert.deepEqual(r.starts, { a: -82, b: -82 });        // 0.8 × 7 × 3.67 games × (8 − 4) = 82.1
+  // per day (plain numbers), B's short day would have counted against them
+  const pd = Object.fromEntries(Object.entries(pg).map(([d, v]) => [d, Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.pts]))]));
+  const old = weeklyStarts(pd, '2026-12-07').starts;
+  assert.ok(old.b > old.a);
   assert.equal(form.c.days, 3);
   assert.equal(form.d, undefined);
   // days in or after the week itself never count, and days over 4 weeks old drop out
