@@ -468,6 +468,18 @@ test('new badges: Krillion rows, habits and other games', async () => {
   assert.equal(b.kaboom, true); assert.equal(b.flawless, true); assert.equal(b.laughs, true);
 });
 
+test('handicap: only regulars (5+ days) set the bar from 30 Nov', async () => {
+  const { weeklyStarts } = await import('../lib/handicap.js');
+  const days = {};
+  const add = (d, id, pts, n) => ((days[d] ??= {})[id] = { pts, n });
+  // A and B play 6 days at 8 and 5 a game (4 games); C plays 2 days at 3 a game
+  ['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28'].forEach((d) => { add(d, 'a', 32, 4); add(d, 'b', 20, 4); });
+  add('2026-11-23', 'c', 12, 4); add('2026-11-24', 'c', 12, 4);
+  const r = weeklyStarts(days, '2026-11-30');
+  // measured against B (the lowest regular), not C: A starts 0.8 × 7 × 4 × (8 − 5) = 67.2 behind; B and C on 0
+  assert.deepEqual(r.starts, { a: -67 });
+});
+
 test('counts read in the singular for one', () => {
   assert.equal(formatScore(builtin('connections'), 1), '1 mistake');
   assert.equal(formatScore(builtin('connections'), 2), '2 mistakes');

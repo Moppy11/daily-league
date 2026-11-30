@@ -262,7 +262,7 @@ export default async function LeaguePage({ params, searchParams }) {
                 <p>So every week is winnable, not just for the best player. The better you usually score, the further behind you start.</p>
                 <ol>
                   <li>Every Monday, each player&apos;s <b>average points {perGame ? 'per game' : 'per day'}</b> is worked out from the {perGame ? '3' : '4'} weeks before, so it follows recent form (2 days played is enough).{perGame ? ' Per game, so skipping a game or two never lowers it.' : thisWeek < '2026-11-30' ? <> <b>From Mon 30 Nov it&apos;s per game, over the last 3 weeks</b>, so skipping a game or two won&apos;t lower it.</> : null}</li>
-                  <li>Whoever averages the fewest points starts the week on <b>0</b>.</li>
+                  <li>{thisWeek >= '2026-11-30' ? <>Of the regulars (<b>5+ days played</b> in those 3 weeks), whoever</> : 'Whoever'} averages the fewest points starts the week on <b>0</b>.{thisWeek >= '2026-11-30' ? ' Anyone who has barely played starts on 0 too, without setting the bar for everyone else.' : ''}</li>
                   <li>Everyone else starts <b>behind</b>: {pct} of the extra points they&apos;d usually score in a week compared with them{perGame ? <> (the gap {per} × the {hcapGames.toFixed(1)} games a day this league&apos;s players usually post × 7)</> : null}.
                     {thisWeek < STRENGTH_FROM
                       ? <> <b>From {prettyDate(STRENGTH_FROM)} this goes up to {Math.round(STRENGTH * 100)}%.</b></>
@@ -542,13 +542,14 @@ export default async function LeaguePage({ params, searchParams }) {
       {isOwner && members.length > 1 && (
         <details className="card">
           <summary>Members (admin only)</summary>
+          <p className="muted small">Removing a player takes their results out of this league (they stay on their own profile) and everyone&apos;s handicap is worked out again without them. Handy for someone who&apos;s stopped playing.</p>
           {members.filter((m) => m.id !== user.id).map((m) => (
             <form action={manageMember} className="result" key={m.id}>
               <input type="hidden" name="league" value={league.id} />
               <input type="hidden" name="member" value={m.id} />
               <span className="grow">{m.display_name} <small className="muted">@{m.username}</small></span>
               <Submit className="btn small" name="do" value="admin">Make admin</Submit>
-              <Submit className="btn small danger" name="do" value="remove">Remove</Submit>
+              <Submit className="btn small danger" name="do" value="remove" aria-label={`Remove ${m.display_name} from the league`}>Remove</Submit>
             </form>
           ))}
         </details>
