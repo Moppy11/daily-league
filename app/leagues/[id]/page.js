@@ -4,7 +4,7 @@ import { q, q1 } from '@/lib/db';
 import { requireUser, userToday, gamesByIds } from '@/lib/auth';
 import { GAMES, formatScore, formatAvg } from '@/lib/games';
 import { addDays, isDate, weekStart, weekLabel, prettyDate } from '@/lib/dates';
-import { strengthFor, STRENGTH, STRENGTH_FROM } from '@/lib/handicap';
+import { strengthFor, STRENGTH, STRENGTH_FROM, BASELINE_DAYS, BASELINE_FROM } from '@/lib/handicap';
 import { weeklyWinners, weeklyWinCounts, leagueRecords, weekRecap, bestWorstLabels } from '@/lib/records';
 import WeeklyRecap from '@/app/WeeklyRecap';
 import { recentRecords } from '@/lib/moments';
@@ -36,6 +36,13 @@ export default async function LeaguePage({ params, searchParams }) {
   const perGame = Object.values(formNow)[0]?.mode === 'game';
   const avg = (f) => (perGame ? f.perGame : f.perDay);
   const per = perGame ? 'a game' : 'a day';
+  // The bar everyone is measured against: the lowest average among regulars (5+ days) from 30 Nov, as the
+  // handicap itself works it out; before that, the lowest of everyone.
+  const barOf = (ids) => {
+    if (!ids.length) return null;
+    const regs = thisWeek >= BASELINE_FROM ? ids.filter((i) => formNow[i].days >= BASELINE_DAYS) : ids;
+    return Math.min(...(regs.length ? regs : ids).map((i) => avg(formNow[i])));
+  };
   const sum = (gap) => perGame ? `${gap.toFixed(1)} more a game × ${hcapGames.toFixed(1)} games a day × 7 days × ${pct}` : `${gap.toFixed(1)} more a day × 7 days × ${pct}`;
   await ensureRecap(data, thisWeek);
   const view = sp.view === 'all' ? 'all' : sp.view === 'handicap' && data.league.handicap_on ? 'handicap' : 'week';
@@ -170,7 +177,7 @@ export default async function LeaguePage({ params, searchParams }) {
       ))}
       {hcapPopup && (() => {
         const myStart = thisWeekHandicap[user.id] ?? 0, mine = formNow[user.id], ids = Object.keys(formNow);
-        const low = ids.length ? Math.min(...ids.map((i) => avg(formNow[i]))) : null;
+        const low = barOf(ids);
         const set = overrides.some((o) => o.user_id === user.id);
         return (
           <OncePopup layer={65} flag={`league-hcap:${league.id}`} title={`⚖️ Your handicap in ${league.name}`} tone={myStart < 0 ? 'bad' : 'good'}
@@ -178,8 +185,10 @@ export default async function LeaguePage({ params, searchParams }) {
             <p className="handicap-big">You start this week on <b>{myStart < 0 ? `−${-myStart}` : '0'}</b></p>
             {set ? <p>The admin set your start for this league.</p>
               : mine && low !== null ? (myStart < 0
-                ? <p>You average <b>{avg(mine).toFixed(1)}</b> points {per} here and the lowest average is <b>{low.toFixed(1)}</b>, so you start {sum(avg(mine) - low)} behind.</p>
-                : <p>You have the lowest average here ({avg(mine).toFixed(1)} {per}), so everyone else starts behind you. Go get them!</p>)
+                ? <p>You average <b>{avg(mine).toFixed(1)}</b> points {per} here and the lowest regular&apos;s average is <b>{low.toFixed(1)}</b>, so you start {sum(avg(mine) - low)} behind.</p>
+                : thisWeek >= BASELINE_FROM && mine.days < BASELINE_DAYS
+                  ? <p>You&apos;ve only played {mine.days} day{mine.days === 1 ? '' : 's'} here in the last 3 weeks, so you start on 0 ({BASELINE_DAYS}+ days and you count as a regular).</p>
+                  : <p>You have the lowest average here ({avg(mine).toFixed(1)} {per}), so everyone else starts behind you. Go get them!</p>)
               : <p>You don&apos;t have 2 days of results here yet, so you start on 0. Your handicap is worked out from next Monday.</p>}
             <p className="muted small">{decides === 'handicap' ? '🏆 The Handicap table decides who wins the week here.' : '🏆 The real table still decides who wins the week here; the Handicap table is for bragging rights.'}</p>
           </OncePopup>
@@ -253,7 +262,7 @@ export default async function LeaguePage({ params, searchParams }) {
           {view === 'handicap' && (() => {
             // "How it works", with this player's own numbers.
             const ids = Object.keys(formNow);
-            const base = ids.length ? Math.min(...ids.map((i) => avg(formNow[i]))) : null;
+            const base = barOf(ids);
             const mine = formNow[user.id], myOverride = overrides.find((o) => o.user_id === user.id);
             const myStart = thisWeekHandicap[user.id] ?? 0, shown = myStart < 0 ? `−${-myStart}` : '0';
             return (
@@ -275,8 +284,10 @@ export default async function LeaguePage({ params, searchParams }) {
                 <p className="handicap-me">
                   {myOverride ? <>The admin set your start this week to <b>{shown}</b>.</>
                     : mine && base !== null ? (myStart < 0
-                      ? <>You average <b>{avg(mine).toFixed(1)}</b> points {per} and the lowest average is <b>{base.toFixed(1)}</b>, so you started on <b>{shown}</b> ({sum(avg(mine) - base)}).</>
-                      : <>You have the lowest average ({avg(mine).toFixed(1)} {per}), so you started on <b>0</b>. Everyone else is chasing you!</>)
+                      ? <>You average <b>{avg(mine).toFixed(1)}</b> points {per} and the lowest regular&apos;s average is <b>{base.toFixed(1)}</b>, so you started on <b>{shown}</b> ({sum(avg(mine) - base)}).</>
+                      : thisWeek >= BASELINE_FROM && mine.days < BASELINE_DAYS
+                        ? <>You&apos;ve only played {mine.days} day{mine.days === 1 ? '' : 's'} here in the last 3 weeks, so you started on <b>0</b> ({BASELINE_DAYS}+ days and you count as a regular).</>
+                        : <>You have the lowest average ({avg(mine).toFixed(1)} {per}), so you started on <b>0</b>. Everyone else is chasing you!</>)
                     : <>You don&apos;t have 2 days of results from before this week yet, so you started on <b>0</b>.</>}
                 </p>
                 <p className="muted small">
