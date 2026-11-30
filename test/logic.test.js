@@ -343,9 +343,9 @@ test('handicap: starts from average points per day over the 4 weeks before', asy
   const { starts, form } = weeklyStarts(days, '2026-11-16');
   // per day: cian 18, b 12, c 8 -> minus 0.75 × 7 × (avg - 8) (a week before 30 Nov 2026 keeps 75%)
   assert.deepEqual(starts, { cian: -53, b: -21 });
-  // from 30 Nov 2026 it's 80%: the same form a week later starts 0.8 × 7 × 10 = 56 and 0.8 × 7 × 4 = 22.4 behind
+  // from 30 Nov 2026 it's 85%: the same form a week later starts 0.85 × 7 × 10 = 59.5 and 0.85 × 7 × 4 = 23.8 behind
   const later = Object.fromEntries(Object.entries(days).map(([d, v]) => [addDays(d, 21), v]));
-  assert.deepEqual(weeklyStarts(later, '2026-12-07').starts, { cian: -56, b: -22 });
+  assert.deepEqual(weeklyStarts(later, '2026-12-07').starts, { cian: -60, b: -24 });
   // From 30 Nov 2026 with a game count it's per game: skipping games no longer lowers your average.
   // A plays 4 games a day at 8 points a game; B plays 2 games some days at 8 a game; C 4 games at 4 a game.
   const pg = { '2026-12-01': { a: { pts: 32, n: 4 }, b: { pts: 16, n: 2 }, c: { pts: 16, n: 4 } },
@@ -354,7 +354,7 @@ test('handicap: starts from average points per day over the 4 weeks before', asy
   assert.equal(r.form.a.mode, 'game');
   assert.equal(r.form.b.perGame, 8);                     // same per game as A, despite the short day
   assert.equal(r.gamesADay, 22 / 6);                     // 22 results over 6 player-days
-  assert.deepEqual(r.starts, { a: -82, b: -82 });        // 0.8 × 7 × 3.67 games × (8 − 4) = 82.1
+  assert.deepEqual(r.starts, { a: -87, b: -87 });        // 0.85 × 7 × 3.67 games × (8 − 4) = 87.3
   // per day (plain numbers), B's short day would have counted against them
   const pd = Object.fromEntries(Object.entries(pg).map(([d, v]) => [d, Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.pts]))]));
   const old = weeklyStarts(pd, '2026-12-07').starts;
@@ -476,8 +476,8 @@ test('handicap: only regulars (5+ days) set the bar from 30 Nov', async () => {
   ['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28'].forEach((d) => { add(d, 'a', 32, 4); add(d, 'b', 20, 4); });
   add('2026-11-23', 'c', 12, 4); add('2026-11-24', 'c', 12, 4);
   const r = weeklyStarts(days, '2026-11-30');
-  // measured against B (the lowest regular), not C: A starts 0.8 × 7 × 4 × (8 − 5) = 67.2 behind; B and C on 0
-  assert.deepEqual(r.starts, { a: -67 });
+  // measured against B (the lowest regular), not C: A starts 0.85 × 7 × 4 × (8 − 5) = 71.4 behind; B and C on 0
+  assert.deepEqual(r.starts, { a: -71 });
 });
 
 test('counts read in the singular for one', () => {
