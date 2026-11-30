@@ -480,6 +480,24 @@ test('handicap: only regulars (5+ days) set the bar from 30 Nov', async () => {
   assert.deepEqual(r.starts, { a: -71 });
 });
 
+test('handicap: sized for the games counting this week (from 30 Nov)', async () => {
+  const { weeklyStarts } = await import('../lib/handicap.js');
+  const days = {};
+  // 10 games a day available; A and B each post 8 of them (80%) on 6 days, A at 8 a game, B at 5
+  ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05'].forEach((d) => {
+    days[d] = { a: { pts: 64, n: 8, avail: 10 }, b: { pts: 40, n: 8, avail: 10 } };
+  });
+  const ten = weeklyStarts(days, '2026-12-07', undefined, 10);
+  const six = weeklyStarts(days, '2026-12-07', undefined, 6);
+  assert.equal(ten.share, 0.8);
+  assert.equal(ten.gamesADay, 8);                          // 80% of 10
+  assert.ok(Math.abs(six.gamesADay - 4.8) < 1e-9);         // 80% of 6
+  assert.deepEqual(ten.starts, { a: -143 });               // 0.85 × 7 × 8 × 3 = 142.8
+  assert.deepEqual(six.starts, { a: -86 });                // 0.85 × 7 × 4.8 × 3 = 85.7
+  // before 30 Nov the week's game count is ignored
+  assert.equal(weeklyStarts({ '2026-11-16': days['2026-11-30'], '2026-11-17': days['2026-12-01'] }, '2026-11-23', undefined, 6).share, null);
+});
+
 test('counts read in the singular for one', () => {
   assert.equal(formatScore(builtin('connections'), 1), '1 mistake');
   assert.equal(formatScore(builtin('connections'), 2), '2 mistakes');

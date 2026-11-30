@@ -24,7 +24,7 @@ export default async function LeaguePage({ params, searchParams }) {
   const user = await requireUser(`/leagues/${id}`);
   const data = /^\d+$/.test(id) ? await loadLeague(Number(id), await userToday()) : null;
   if (!data) notFound();
-  const { league, members, games, liveGames, plan, scores, weights, opts, penalties, thisWeekHandicap, autoNow, formNow, hcapGames, overrides } = data;
+  const { league, members, games, liveGames, plan, scores, weights, opts, penalties, thisWeekHandicap, autoNow, formNow, hcapGames, hcapShare, hcapWeekGames, overrides } = data;
   if (!members.some((m) => m.id === user.id)) {
     return <section className="card narrow"><h1>{league.name}</h1><p>You&apos;re not a member of this league. Ask a member for the invite link.</p></section>;
   }
@@ -263,7 +263,9 @@ export default async function LeaguePage({ params, searchParams }) {
                 <ol>
                   <li>Every Monday, each player&apos;s <b>average points {perGame ? 'per game' : 'per day'}</b> is worked out from the {perGame ? '3' : '4'} weeks before, so it follows recent form (2 days played is enough).{perGame ? ' Per game, so skipping a game or two never lowers it.' : thisWeek < '2026-11-30' ? <> <b>From Mon 30 Nov it&apos;s per game, over the last 3 weeks</b>, so skipping a game or two won&apos;t lower it.</> : null}</li>
                   <li>{thisWeek >= '2026-11-30' ? <>Of the regulars (<b>5+ days played</b> in those 3 weeks), whoever</> : 'Whoever'} averages the fewest points starts the week on <b>0</b>.{thisWeek >= '2026-11-30' ? ' Anyone who has barely played starts on 0 too, without setting the bar for everyone else.' : ''}</li>
-                  <li>Everyone else starts <b>behind</b>: {pct} of the extra points they&apos;d usually score in a week compared with them{perGame ? <> (the gap {per} × the {hcapGames.toFixed(1)} games a day this league&apos;s players usually post × 7)</> : null}.
+                  <li>Everyone else starts <b>behind</b>: {pct} of the extra points they&apos;d usually score in a week compared with them{perGame ? (hcapShare != null
+                      ? <> (the gap {per} × {hcapGames.toFixed(1)} games a day × 7: players here usually post {Math.round(hcapShare * 100)}% of the games, and {Number(hcapWeekGames.toFixed(1))} count this week)</>
+                      : <> (the gap {per} × the {hcapGames.toFixed(1)} games a day this league&apos;s players usually post × 7)</>) : null}.
                     {thisWeek < STRENGTH_FROM
                       ? <> <b>From {prettyDate(STRENGTH_FROM)} this goes up to {Math.round(STRENGTH * 100)}%.</b></>
                       : thisWeek < addDays(STRENGTH_FROM, 28) && <> <b>Now {Math.round(STRENGTH * 100)}%</b> (it was 75% before {prettyDate(STRENGTH_FROM)}).</>}
