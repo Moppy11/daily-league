@@ -11,7 +11,7 @@ import { recentRecords } from '@/lib/moments';
 import { openBallotWeek } from '@/lib/votes';
 import { loadLeague, ensureRecap } from '@/lib/league';
 import { standings, withPositions, rankDay, POINTS } from '@/lib/points';
-import { inviteFriend, leaveLeague, setLeagueGames, nudge, manageMember, queryScore, keepScore, removeScore, lastScore, laughRecord } from '../../actions';
+import { inviteFriend, leaveLeague, setLeagueGames, nudge, manageMember, queryScore, keepScore, removeScore, lastScore, restoreScore, laughRecord } from '../../actions';
 import { Flash, Medal } from '../../ui';
 import CopyLink from '../../CopyLink';
 import Submit from '../../Submit';
@@ -105,7 +105,16 @@ export default async function LeaguePage({ params, searchParams }) {
   const pastes = Object.fromEntries(pasteRows.map((r) => [r.id, r.raw]));
   const flags = Object.fromEntries(flagRows.map((f) => [f.score_id, f]));
   const proofs = new Set(proofRows.map((r) => r.score_id));
-  const mineToday = new Set(scores.filter((s) => s.play_date === today && s.user_id === user.id).map((s) => s.game_id));
+  // Results the admin removed from the league that day: they stay on the board, at the bottom in red, for no points.
+  // (The player can't post that game again that day: a result is locked once posted.)
+  const removedRows = await q(
+    `select s.id, s.user_id, s.game_id, s.score, s.play_date::text as play_date,
+       (select p.reason from league_penalties p where p.league_id = $1 and p.score_id = s.id and p.kind <> 'last' order by p.id desc limit 1) as reason
+     from league_exclusions e join scores s on s.id = e.score_id
+     join league_members m on m.league_id = $1 and m.user_id = s.user_id
+     where e.league_id = $1 and s.play_date in ($2::date, $3::date)`, [league.id, date, today]);
+  const removedDay = removedRows.filter((r) => r.play_date === date);
+  const mineToday = new Set([...scores, ...removedRows].filter((s) => s.play_date === today && s.user_id === user.id).map((s) => s.game_id));
 
   // ---- Chat badge, friends to invite, admin settings ----
   const isOwner = league.owner_id === user.id;
@@ -322,14 +331,15 @@ export default async function LeaguePage({ params, searchParams }) {
             const entries = dayScores.filter((s) => s.game_id === g.id);
             const ranked = rankDay(entries, g.higherBetter, weights[g.id] ?? 1);
             entries.sort((a, b) => ranked.get(a.user_id).rank - ranked.get(b.user_id).rank);
-            const waiting = date === today ? members.filter((m) => !entries.some((e) => e.user_id === m.id)) : [];
+            const gone = removedDay.filter((r) => r.game_id === g.id);
+            const waiting = date === today ? members.filter((m) => !entries.some((e) => e.user_id === m.id) && !gone.some((r) => r.user_id === m.id)) : [];
             return (
               <section className="card game-board" key={g.id}>
                 <div className="game-board-head">
                   <h3>{g.emoji} {g.name}{weights[g.id] > 1 && <small className="muted"> ×{weights[g.id]}</small>}</h3>
                   {date === today && !mineToday.has(g.id) && g.url && <a className="btn small" href={g.url} target="_blank" rel="noreferrer">Play ↗</a>}
                 </div>
-                {entries.length === 0 && <p className="muted small">No results{date === today ? ' yet' : ''}.</p>}
+                {entries.length === 0 && gone.length === 0 && <p className="muted small">No results{date === today ? ' yet' : ''}.</p>}
                 <ol className="board">
                   {entries.map((s) => {
                     const f = flags[s.id];
@@ -371,6 +381,8 @@ export default async function LeaguePage({ params, searchParams }) {
                                       <option value="points10">Minus 10 points this week</option>
                                     </select>
                                   </label>
+                                  {/* Pressing Enter in the reason box submits with the form's first button; a disabled one makes Enter do nothing. */}
+                                  <button type="submit" disabled hidden aria-hidden="true" tabIndex={-1} />
                                   <input name="reason" maxLength={140} placeholder="Reason (optional, everyone sees it)" aria-label="Reason" />
                                   <div className="row">
                                     {!s.last && <Submit className="btn small" formAction={lastScore}>⬇️ Rank last</Submit>}
@@ -385,6 +397,31 @@ export default async function LeaguePage({ params, searchParams }) {
                       </li>
                     );
                   })}
+                  {gone.map((r) => byId[r.user_id] && (
+                    <li key={r.id} className="removed">
+                      <span className="board-row">
+                        <span className="pos" aria-hidden="true">✖</span>
+                        <Link className="player grow" href={`/u/${byId[r.user_id].username}`}>{byId[r.user_id].display_name}</Link>
+                        <span className="removed-tag">removed · 0 pts</span>
+                        <s className="board-score">{formatScore(g, Number(r.score))}</s>
+                        <details className="flag">
+                          <summary className="info" title="More details" aria-label={`More details on ${byId[r.user_id].display_name}'s removed result`}>🔍</summary>
+                          <div className="flag-panel">
+                            <p className="small">✖ Removed by the admin: it scores no points in this league{r.reason ? `. Reason: ${r.reason}` : ''}.</p>
+                            {isOwner && (
+                              <form action={restoreScore} className="row">
+                                <input type="hidden" name="league" value={league.id} />
+                                <input type="hidden" name="score" value={r.id} />
+                                <input type="hidden" name="back" value={href({})} />
+                                <Submit className="btn small">↩️ Put it back</Submit>
+                                <span className="muted small grow">Undoes the removal and any penalty that came with it.</span>
+                              </form>
+                            )}
+                          </div>
+                        </details>
+                      </span>
+                    </li>
+                  ))}
                 </ol>
                 {waiting.length > 0 && (
                   <form action={nudge} className="waiting row">

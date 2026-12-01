@@ -348,6 +348,11 @@ a.play-chip:hover { border-color: var(--accent); }
 .board li { border-top: 1px solid var(--line); }
 .board-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; }
 .board-score { font-variant-numeric: tabular-nums; }
+/* A result the admin removed: still listed, at the bottom, in red, for no points. */
+.board li.removed { background: color-mix(in srgb, #e5484d 12%, transparent); border-left: 3px solid #e5484d; }
+.board li.removed .board-row { padding-left: 6px; padding-right: 4px; }
+.board li.removed .player, .board li.removed .board-score { color: #d1343a; }
+.removed-tag { font-size: .75rem; font-weight: 600; color: #fff; background: #e5484d; border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
 .mark { font-size: .85rem; cursor: help; }
 .flag { position: relative; }
 .flag > summary { list-style: none; cursor: pointer; color: var(--muted); font-size: .8rem; padding: 2px 6px; border-radius: 6px; border: 1px solid transparent; }

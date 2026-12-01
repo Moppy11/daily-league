@@ -634,6 +634,27 @@ export async function keepScore(fd) { return decideScore(fd, 'keep'); }
 export async function removeScore(fd) { return decideScore(fd, 'remove'); }
 export async function lastScore(fd) { return decideScore(fd, 'last'); }
 
+// Undo a removal: the result counts again, and the penalty that came with the removal is dropped
+// (a "rank last" on the same result stays).
+export async function restoreScore(fd) {
+  const user = await requireUser();
+  const id = Number(fd.get('league'));
+  const scoreId = Number(fd.get('score'));
+  const league = await membership(id, user.id);
+  const path = fd.get('back') ? safeNext(str(fd, 'back')) : `/leagues/${id}`;
+  if (!league || league.owner_id !== user.id) fail('/leagues', 'Only the league admin can do that.');
+  const gone = await q('delete from league_exclusions where league_id = $1 and score_id = $2 returning 1', [id, scoreId]);
+  if (!gone.length) fail(path, 'That result is not removed.');
+  await q(`delete from league_penalties where league_id = $1 and score_id = $2 and kind <> 'last'`, [id, scoreId]);
+  const score = await q1(`select s.game_id, s.score, s.user_id, s.play_date::text as play_date, u.display_name from scores s join users u on u.id = s.user_id where s.id = $1`, [scoreId]);
+  const game = (await gamesByIds([score.game_id]))[score.game_id];
+  const shown = `${game?.name ?? 'a game'} ${formatScore(game, Number(score.score))} on ${prettyDate(score.play_date)}`;
+  await notify([score.user_id], { kind: 'admin', link: path, body: `The admin put your ${shown} back in ${league.name}: it counts again.` });
+  await q(`insert into league_messages (league_id, user_id, kind, game_id, body) values ($1, $2, 'notice', $3, $4)`,
+    [id, user.id, score.game_id, `${score.display_name}'s ${shown} was put back by the admin: it counts again.`]);
+  ok(path, `Put back. ${score.display_name}'s result counts again.`);
+}
+
 async function decideScore(fd, choice) {
   const user = await requireUser();
   const id = Number(fd.get('league'));
