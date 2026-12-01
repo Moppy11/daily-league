@@ -632,6 +632,7 @@ export async function queryScore(fd) {
 // A button that picks its own action can't also carry a value, so each choice is its own action.
 export async function keepScore(fd) { return decideScore(fd, 'keep'); }
 export async function removeScore(fd) { return decideScore(fd, 'remove'); }
+export async function lastScore(fd) { return decideScore(fd, 'last'); }
 
 async function decideScore(fd, choice) {
   const user = await requireUser();
@@ -647,6 +648,38 @@ async function decideScore(fd, choice) {
   );
   if (!score) fail(path, 'That result is not in this league.');
   await q('delete from score_flags where score_id = $1 and league_id = $2', [scoreId, id]);
+  if (choice === 'last') {
+    // The result stays, but ranks below everyone else in that game that day: last place's points, no more.
+    const done = await q1(`select 1 from league_penalties where league_id = $1 and kind = 'last' and score_id = $2`, [id, scoreId]);
+    if (done) fail(path, 'That result is already ranked last.');
+    const game = (await gamesByIds([score.game_id]))[score.game_id];
+    const gname = game?.name ?? 'a game';
+    const reason = str(fd, 'reason').replace(/\s+/g, ' ').slice(0, 140);
+    await q(
+      `insert into league_penalties (league_id, user_id, game_id, score_id, kind, on_date, points, reason, created_by)
+       values ($1, $2, $3, $4, 'last', $5, 0, $6, $7)`,
+      [id, score.user_id, score.game_id, scoreId, score.play_date, reason || null, user.id]);
+    const extra = str(fd, 'penalty');
+    const today = await userToday();
+    const more = extra === 'ban' ? { kind: 'ban', on: addDays(today, 1), points: 0, text: `banned from ${gname} tomorrow` }
+      : extra === 'points5' ? { kind: 'points', on: today, points: 5, text: 'minus 5 points this week' }
+      : extra === 'points10' ? { kind: 'points', on: today, points: 10, text: 'minus 10 points this week' } : null;
+    if (more) await q(
+      `insert into league_penalties (league_id, user_id, game_id, score_id, kind, on_date, points, reason, created_by)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [id, score.user_id, score.game_id, scoreId, more.kind, more.on, more.points, reason || null, user.id]);
+    const shown = `${gname} ${formatScore(game, Number(score.score))} on ${prettyDate(score.play_date)}`;
+    const why = reason ? ` Reason: ${reason}` : '';
+    const also = more ? ` Also: ${more.text}.` : '';
+    await notify([score.user_id], { kind: 'admin', link: path,
+      body: `The admin ranked your ${shown} last in ${league.name}: it still counts, for last place's points.${also}${why}` });
+    const others = await q('select user_id from league_members where league_id = $1 and user_id not in ($2, $3)', [id, user.id, score.user_id]);
+    await notify(others.map((r) => r.user_id), { kind: 'admin', link: path,
+      body: `⚖️ ${league.name}: ${score.display_name}'s ${shown} was ranked last by the admin.${also}` });
+    await q(`insert into league_messages (league_id, user_id, kind, game_id, body) values ($1, $2, 'notice', $3, $4)`,
+      [id, user.id, score.game_id, `${score.display_name}'s ${shown} was ranked last for that day by the admin (it still gets last place's points).${also}${why}`]);
+    ok(path, `Ranked last.${also} ${score.display_name} and the league have been told.`);
+  }
   if (choice === 'remove') {
     const added = await q('insert into league_exclusions (league_id, score_id) values ($1, $2) on conflict do nothing returning 1', [id, scoreId]);
     if (!added.length) fail(path, 'That result was already removed.');

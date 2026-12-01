@@ -11,7 +11,7 @@ import { recentRecords } from '@/lib/moments';
 import { openBallotWeek } from '@/lib/votes';
 import { loadLeague, ensureRecap } from '@/lib/league';
 import { standings, withPositions, rankDay, POINTS } from '@/lib/points';
-import { inviteFriend, leaveLeague, setLeagueGames, nudge, manageMember, queryScore, keepScore, removeScore, laughRecord } from '../../actions';
+import { inviteFriend, leaveLeague, setLeagueGames, nudge, manageMember, queryScore, keepScore, removeScore, lastScore, laughRecord } from '../../actions';
 import { Flash, Medal } from '../../ui';
 import CopyLink from '../../CopyLink';
 import Submit from '../../Submit';
@@ -340,10 +340,12 @@ export default async function LeaguePage({ params, searchParams }) {
                           <Link className="player grow" href={`/u/${byId[s.user_id].username}`}>{byId[s.user_id].display_name}</Link>
                           {s.manual && <span className="mark" title={s.pasted ? 'Edited after pasting, not verified' : 'Typed by hand, not verified'}>✍️</span>}
                           {s.flagged && <span className="mark" title="Puzzle number differs from other players">⚠️</span>}
+                          {s.last && <span className="mark" title="Ranked last for this day by the admin">⬇️</span>}
                           <b className="board-score">{formatScore(g, s.score)}</b>
                           <details className="flag">
                             <summary className={f ? 'raised' : 'info'} title={f ? 'Queried: see the details' : 'More details'} aria-label={`More details on ${byId[s.user_id].display_name}'s result`}>{f ? <>⚑<small>{f.n}</small></> : '🔍'}</summary>
                             <div className="flag-panel">
+                              {s.last && <p className="small">⬇️ Ranked last for this day by the admin: it still gets last place&apos;s points.</p>}
                               {s.manual && <p className="small">{s.pasted ? '✍️ Edited after pasting, so it can\'t be verified.' : '✍️ Typed by hand, so it can\'t be verified.'}</p>}
                               {f && <p className="small queried">Queried by {f.n} player{f.n === 1 ? '' : 's'}.</p>}
                               {pastes[s.id] ? <pre>{pastes[s.id]}</pre> : <p className="muted small">Nothing was pasted for this result.</p>}
@@ -363,15 +365,18 @@ export default async function LeaguePage({ params, searchParams }) {
                                   <input type="hidden" name="back" value={href({})} />
                                   <label className="small">Penalty for {byId[s.user_id].display_name}
                                     <select name="penalty" defaultValue="none">
-                                      <option value="none">None, just remove the result</option>
+                                      <option value="none">No extra penalty</option>
                                       <option value="ban">Banned from {g.name} tomorrow</option>
                                       <option value="points5">Minus 5 points this week</option>
                                       <option value="points10">Minus 10 points this week</option>
                                     </select>
                                   </label>
                                   <input name="reason" maxLength={140} placeholder="Reason (optional, everyone sees it)" aria-label="Reason" />
-                                  <Submit className="btn small danger">Remove from league</Submit>
-                                  <p className="muted small">The result stops counting here, and {byId[s.user_id].display_name} and the league are told.</p>
+                                  <div className="row">
+                                    {!s.last && <Submit className="btn small" formAction={lastScore}>⬇️ Rank last</Submit>}
+                                    <Submit className="btn small danger">Remove from league</Submit>
+                                  </div>
+                                  <p className="muted small"><b>Rank last</b>: the result stays, but below everyone else in {g.name} that day, so {byId[s.user_id].display_name} only gets last place&apos;s points. <b>Remove</b>: it stops counting at all. Either way they and the league are told.</p>
                                 </form>
                               )}
                             </div>

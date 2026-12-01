@@ -498,6 +498,13 @@ test('handicap: sized for the games counting this week (from 30 Nov)', async () 
   assert.equal(weeklyStarts({ '2026-11-16': days['2026-11-30'], '2026-11-17': days['2026-12-01'] }, '2026-11-23', undefined, 6).share, null);
 });
 
+test('a result the admin ranks last gets last place, whatever its score', () => {
+  const e = (user_id, score, last = false) => ({ user_id, score, last });
+  const r = rankDay([e(1, 2, true), e(2, 3), e(3, 4), e(4, 5)], false);   // Wordle: 1 had the best score but was put last
+  assert.deepEqual([1, 2, 3, 4].map((id) => r.get(id).rank), [4, 1, 2, 3]);
+  assert.deepEqual([1, 2, 3, 4].map((id) => r.get(id).points), [4, 10, 7, 5]);
+});
+
 test('counts read in the singular for one', () => {
   assert.equal(formatScore(builtin('connections'), 1), '1 mistake');
   assert.equal(formatScore(builtin('connections'), 2), '2 mistakes');
