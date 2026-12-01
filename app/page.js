@@ -23,7 +23,8 @@ export default async function Home({ searchParams }) {
   if (!user) {
     const today = await userToday();
     const kn = expectedPuzzle(builtin('krillion'), today);
-    const posted = (await q('select count(*)::int as n from scores where play_date = $1', [today]))[0].n;
+    // Real results only (not the open league's practice players).
+    const posted = (await q('select count(*)::int as n from scores s join users u on u.id = s.user_id where s.play_date = $1 and not u.is_bot', [today]))[0].n;
     return <Landing example={`Krillion #${kn} 🦐\n265\n\n🦑🏮🐟⬛🦑⬛🐟`} posted={posted} />;
   }
 

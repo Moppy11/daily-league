@@ -154,7 +154,8 @@ export default async function LeaguePage({ params, searchParams }) {
 
       {league.is_open && (
         <div className="card open-note">
-          <p><b>🌍 The open league:</b> everyone on Daily League is in it, so you&apos;re ranked against other players from your first result. No chat, no reminders.</p>
+          <p><b>🌍 The open league:</b> everyone on Daily League is in it, so you&apos;re ranked against other players from your first result. No chat, no reminders.
+            While it fills up it also has a few practice players, who make way as real players join.</p>
           <p className="muted small">It&apos;s better with people you know: a friends&apos; league has its own chat, weekly winner and bragging rights.</p>
           <Link className="btn primary small" href="/leagues#create">Start a league with friends →</Link>
         </div>

@@ -20,20 +20,20 @@ export default async function Admin({ searchParams }) {
   const today = new Date().toISOString().slice(0, 10);
   const [totals, perDay, users] = await Promise.all([
     q(`select
-         (select count(*) from users) as accounts,
+         (select count(*) from users where not is_bot) as accounts,
          (select count(*) from users where email is not null) as with_email,
-         (select count(*) from users where created_at > now() - interval '7 days') as new_week,
-         (select count(distinct user_id) from scores where created_at > now() - interval '7 days') as active_week,
+         (select count(*) from users where not is_bot and created_at > now() - interval '7 days') as new_week,
+         (select count(distinct s.user_id) from scores s join users u on u.id = s.user_id where not u.is_bot and s.created_at > now() - interval '7 days') as active_week,
          (select count(*) from leagues) as leagues,
-         (select count(*) from scores where created_at::date = current_date) as results_today`),
+         (select count(*) from scores s join users u on u.id = s.user_id where not u.is_bot and s.created_at::date = current_date) as results_today`),
     q(`select (created_at at time zone 'UTC')::date as day, count(*) as n from users
-       where created_at >= (current_date - $1::int) group by 1`, [DAYS - 1]),
+       where not is_bot and created_at >= (current_date - $1::int) group by 1`, [DAYS - 1]),
     q(`select u.id, u.username, u.display_name, u.email, u.created_at,
          (select count(*) from scores s where s.user_id = u.id) as results,
          (select max(play_date) from scores s where s.user_id = u.id) as last_played,
          (select count(*) from league_members m where m.user_id = u.id) as leagues
        from users u
-       where $1 = '' or u.username ilike $2 or u.display_name ilike $2 or u.email ilike $2
+       where not u.is_bot and ($1 = '' or u.username ilike $2 or u.display_name ilike $2 or u.email ilike $2)
        order by u.created_at desc limit 500`,
       [term, '%' + term.replace(/[\\%_]/g, '\\$&') + '%']),
   ]);

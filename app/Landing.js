@@ -23,7 +23,7 @@ export default function Landing({ example, posted = 0 }) {
             <Link className="btn primary big" href="/signup">Start playing, it&apos;s free</Link>
           </div>
           <p className="hero-fine">free · no app to download · 20 seconds · <Link href="/login">or log in</Link></p>
-          {posted >= 10 && <p className="hero-live"><span className="dot" /> {posted} results posted today</p>}
+          {posted >= 200 && <p className="hero-live"><span className="dot" /> {posted} results posted today</p>}
         </div>
         <div className="hero-table card" aria-label="An example league table">
           <div className="hero-table-head"><b>🏆 The Group Chat</b><span className="muted small">ends Sunday</span></div>
