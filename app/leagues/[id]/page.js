@@ -10,7 +10,7 @@ import WeeklyRecap from '@/app/WeeklyRecap';
 import { recentRecords } from '@/lib/moments';
 import { openBallotWeek } from '@/lib/votes';
 import { loadLeague, ensureRecap } from '@/lib/league';
-import { standings, withPositions, rankDay, POINTS } from '@/lib/points';
+import { standings, withPositions, rankDay, POINTS, OPEN_POINTS } from '@/lib/points';
 import { inviteFriend, leaveLeague, setLeagueGames, nudge, manageMember, queryScore, keepScore, removeScore, lastScore, restoreScore, laughRecord } from '../../actions';
 import { Flash, Medal } from '../../ui';
 import CopyLink from '../../CopyLink';
@@ -25,6 +25,7 @@ export default async function LeaguePage({ params, searchParams }) {
   const data = /^\d+$/.test(id) ? await loadLeague(Number(id), await userToday()) : null;
   if (!data) notFound();
   const { league, members, games, liveGames, plan, scores, weights, opts, penalties, thisWeekHandicap, autoNow, formNow, hcapGames, hcapShare, hcapWeekGames, overrides } = data;
+  const pts = league.is_open ? OPEN_POINTS : POINTS;   // the open league scores 50 down to 2
   if (!members.some((m) => m.id === user.id)) {
     return <section className="card narrow"><h1>{league.name}</h1><p>You&apos;re not a member of this league. Ask a member for the invite link.</p></section>;
   }
@@ -318,7 +319,7 @@ export default async function LeaguePage({ params, searchParams }) {
             {view !== 'all' ? `Week of ${weekLabel(thisWeek)}. Resets every Monday; top on Sunday night wins the week (level on points? most wins takes it). ` : ''}
             {view === 'handicap' && <>⚖️ Starts are set every Monday (see How the handicap works). </>}
             {league.handicap_on && view !== 'all' && <>🏆 The <b>{decides === 'handicap' ? 'Handicap' : 'This week'}</b> table decides the weekly winner. </>}
-            Each game, each day: 1st {POINTS[0]} pts, then {POINTS.slice(1).join(', ')}, and 1 for playing. Today&apos;s games reset at midnight.
+            Each game, each day: 1st {pts[0]} pts, then {league.is_open ? `${pts.slice(1, 6).join(', ')} … down to ${pts.at(-1)} for ${pts.length}th` : pts.slice(1).join(', ')}, and 1 for playing. Today&apos;s games reset at midnight.
             {' '}Results count from the day you joined. {rules.join(' ')}
           </p>
           {recap && !recapOpen && (
@@ -337,7 +338,7 @@ export default async function LeaguePage({ params, searchParams }) {
           </div>
           {gameList.map((g) => {
             const entries = dayScores.filter((s) => s.game_id === g.id);
-            const ranked = rankDay(entries, g.higherBetter, weights[g.id] ?? 1);
+            const ranked = rankDay(entries, g.higherBetter, weights[g.id] ?? 1, pts);
             entries.sort((a, b) => ranked.get(a.user_id).rank - ranked.get(b.user_id).rank);
             const gone = removedDay.filter((r) => r.game_id === g.id);
             const waiting = date === today && !league.is_open ? members.filter((m) => !entries.some((e) => e.user_id === m.id) && !gone.some((r) => r.user_id === m.id)) : [];

@@ -15,3 +15,16 @@ test('practice players score on a bell curve around 320, never above 600', () =>
   assert.equal(botScore('Sam', '2026-12-01'), botScore('Sam', '2026-12-01'));   // fixed once worked out
   const h = botHour('Sam', '2026-12-01'); assert.ok(h >= 7 && h <= 21);
 });
+
+test('the open league scores 50 down to 2, then 1 for playing; other leagues keep 10/7/5', async () => {
+  const { rankDay, standings, OPEN_POINTS } = await import('../lib/points.js');
+  const entries = Array.from({ length: 30 }, (_, i) => ({ user_id: i + 1, score: 600 - i * 10 }));
+  const open = rankDay(entries, true, 1, OPEN_POINTS);
+  assert.deepEqual([1, 2, 3, 24, 25, 30].map((u) => open.get(u).points), [50, 45, 40, 2, 1, 1]);
+  const normal = rankDay(entries, true);
+  assert.deepEqual([1, 2, 3, 7].map((u) => normal.get(u).points), [10, 7, 5, 1]);
+  const games = { k: { id: 'k', higherBetter: true } };
+  const rows = standings(entries.slice(0, 3).map((e) => ({ ...e, game_id: 'k', play_date: '2026-12-01' })), games,
+    [1, 2, 3].map((id) => ({ id })), { points: OPEN_POINTS });
+  assert.deepEqual(rows.map((r) => r.total), [50, 45, 40]);
+});
