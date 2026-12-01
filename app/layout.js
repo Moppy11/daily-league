@@ -7,6 +7,7 @@ import ThemeToggle from './ThemeToggle';
 import TzSync from './TzSync';
 import { siteOrigin } from '@/lib/site';
 import Nav from './Nav';
+import { Analytics } from '@vercel/analytics/next';
 import AlertWatcher from './AlertWatcher';
 import Moments from './Moments';
 import { unseenMoments } from '@/lib/moments';
@@ -15,7 +16,7 @@ import OncePopup from './OncePopup';
 import { q1 } from '@/lib/db';
 import { votePrompts } from '@/lib/votes';
 
-const DESCRIPTION = 'Post your Wordle, Krillion, Connections and other daily game results, earn points against friends every day, and win the week.';
+const DESCRIPTION = 'Rank your friends on Krillion and 30 other daily games. Paste your score, get ranked, and someone wins every Sunday. Free, no app.';
 
 export const metadata = {
   metadataBase: new URL(siteOrigin()),
@@ -46,6 +47,8 @@ export default async function RootLayout({ children }) {
         <script dangerouslySetInnerHTML={{ __html: "try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}" }} />
       </head>
       <body>
+        {/* Page-view counts (no cookies, no personal data), so we can see which pages people reach and leave from. */}
+        <Analytics />
         <TzSync />
         {user && <AlertWatcher />}
         {moments.length > 0 && <Moments moments={moments} me={user.id} />}

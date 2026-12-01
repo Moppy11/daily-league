@@ -7,27 +7,45 @@ const EXAMPLE = [
   ['Sam', 21, 9, 24, 152], ['Priya', 21, 7, 17, 139], ['Jordan', 19, 4, 10, 118], ['Alex', 14, 1, 3, 77],
 ];
 
-export default function Landing({ example }) {
+// The example league on the front page, shown the way a real one looks on a Sunday.
+const HERO = [['Sam', 152, '+24'], ['Priya', 139, '+17'], ['Jordan', 118, '+10'], ['Alex', 77, '+3']];
+
+export default function Landing({ example, posted = 0 }) {
+  const others = GAMES.length - 1;
   return (
     <div className="landing">
-      <section className="hero">
-        <h1>One league for all your daily games</h1>
-        <p>
-          Post your Krillion, Wordle, Connections and other daily results, earn points against your
-          friends every day, and win the week.
-        </p>
-        <div className="row center">
-          <Link className="btn primary" href="/signup">Create an account</Link>
-          <Link className="btn" href="/login">Log in</Link>
+      <section className="hero sea">
+        <div className="bubbles" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>
+        <div className="hero-copy">
+          <h1>Rank your friends on <span className="krill">Krillion</span> 🦐</h1>
+          <p className="hero-sub">…and {others} other daily games. Paste your score, get ranked against everyone, and someone wins every Sunday.</p>
+          <div className="row hero-cta">
+            <Link className="btn primary big" href="/signup">Start playing, it&apos;s free</Link>
+          </div>
+          <p className="hero-fine">free · no app to download · 20 seconds · <Link href="/login">or log in</Link></p>
+          {posted >= 10 && <p className="hero-live"><span className="dot" /> {posted} results posted today</p>}
+        </div>
+        <div className="hero-table card" aria-label="An example league table">
+          <div className="hero-table-head"><b>🏆 The Group Chat</b><span className="muted small">ends Sunday</span></div>
+          <ol>
+            {HERO.map(([name, pts, today], i) => (
+              <li key={name} className={i === 0 ? 'lead' : ''}>
+                <span className="pos">{i === 0 ? '👑' : i + 1}</span><span className="grow">{name}</span>
+                <span className="plus-cell">{today}</span><b>{pts}</b>
+              </li>
+            ))}
+          </ol>
+          <p className="hero-games">🦐 Krillion · ⛳ Daily Holes · 📍 Farflung · ✈️ Plain + more</p>
         </div>
       </section>
 
+      <section className="try-first">
+        <h2>Played today? Paste it here</h2>
+        <p className="muted">Tap Share in Krillion (or any game below), paste it, and see where you&apos;d rank right now.</p>
+        <TryPaste example={example} />
+      </section>
+
       <div className="cols">
-        <section>
-          <h2>Try it: paste a result</h2>
-          <p className="muted">Tap Share in a game, paste it here, and see how it&apos;s read. Nothing is saved.</p>
-          <TryPaste example={example} />
-        </section>
         <section>
           <h2>What a league looks like</h2>
           <p className="muted">An example weekly table. It resets every Monday.</p>
@@ -44,6 +62,10 @@ export default function Landing({ example }) {
               </tbody>
             </table>
           </div>
+        </section>
+        <section>
+          <h2>No friends playing yet?</h2>
+          <p className="muted">Everyone who signs up joins <b>The Krillion Open</b>, a league with every player on the site, so you&apos;re ranked from your very first score. Start a private league with friends whenever you like.</p>
         </section>
       </div>
 

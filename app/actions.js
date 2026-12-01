@@ -10,6 +10,7 @@ import { createSession, destroySession, requireUser, userToday, gamesByIds, canS
 import { parseManual, expectedPuzzle, puzzleDate, detectGame } from '@/lib/games';
 import { addDays, todayIn, prettyDate, weekStart } from '@/lib/dates';
 import { notify } from '@/lib/notify';
+import { joinOpenLeague, openRank } from '@/lib/open';
 import { scheduleLeagueGames, NOT_REMOVED } from '@/lib/league';
 import { sendPush } from '@/lib/push';
 import { checkMoments } from '@/lib/moments';
@@ -36,20 +37,23 @@ export async function previewResult(text) {
   const { game, puzzleNo, score } = found;
   const expected = expectedPuzzle(game, await userToday());
   const isToday = puzzleNo === null || expected === null ? null : Math.abs(puzzleNo - expected) <= 1;
-  return { ok: true, name: game.name, emoji: game.emoji, score: formatScore(game, score), higherBetter: game.higherBetter, isToday };
+  const rank = isToday === false ? null : await openRank(game.id, score, game.higherBetter, puzzleDate(game, puzzleNo) ?? await userToday()).catch(() => null);
+  return { ok: true, name: game.name, emoji: game.emoji, score: formatScore(game, score), higherBetter: game.higherBetter, isToday, rank };
 }
 
 /* ---------- accounts ---------- */
 
 export async function signup(fd) {
-  const username = str(fd, 'username').toLowerCase();
-  const display = str(fd, 'display_name');
+  const username = str(fd, 'username').toLowerCase().replace(/^@/, '');
+  // Only a username and password are asked for; the display name starts as the username and can be changed in settings,
+  // and an email can be added there for password resets.
+  const display = str(fd, 'display_name') || username;
   const email = str(fd, 'email').toLowerCase();
   const password = String(fd.get('password') ?? '');
   const next = safeNext(str(fd, 'next'));
+  const paste = String(fd.get('paste') ?? '').slice(0, 2000).trim();
   const back = `/signup?next=${encodeURIComponent(next)}`;
   if (!/^[a-z0-9_]{3,20}$/.test(username)) fail(back, 'Username must be 3–20 letters, numbers or underscores.');
-  if (!display) fail(back, 'Choose a display name.');
   // Email is optional: it's only used to reset a forgotten password.
   if (email && !validEmail(email)) fail(back, 'Enter a valid email address, or leave it empty.');
   if (password.length < 8) fail(back, 'Password must be at least 8 characters.');
@@ -59,13 +63,40 @@ export async function signup(fd) {
   if (email && await q1('select 1 from users where lower(email) = $1', [email])) fail(back, emailTaken);
   const hash = await bcrypt.hash(password, 10);
   const user = await q1(
-    'insert into users (username, display_name, pass_hash, email) values ($1, $2, $3, $4) on conflict do nothing returning id',
+    'insert into users (username, display_name, pass_hash, email) values ($1, $2, $3, $4) on conflict do nothing returning id, username, display_name',
     [username, display, hash, email || null]
   );
   // Someone else took the username or email in the moment between the checks and the insert.
   if (!user) fail(back, (await q1('select 1 from users where username = $1', [username])) ? 'That username is taken.' : emailTaken);
   await createSession(user.id);
-  redirect(next);
+  // Announcements made before they joined aren't news to them.
+  await q(`insert into user_flags (user_id, key) values ($1, 'news:handicap') on conflict do nothing`, [user.id]);
+  const today = await userToday();
+  // Signing up from an invite link: join that league straight away, rather than landing back on the invite.
+  const invite = next.match(/^\/join\/([a-z0-9]{4,40})$/i);
+  let to = next;
+  if (invite) {
+    const league = await q1('select id, name, owner_id from leagues where code = $1', [invite[1].toLowerCase()]);
+    if (league) {
+      await q('insert into league_members (league_id, user_id, joined_on) values ($1, $2, $3) on conflict do nothing', [league.id, user.id, today]);
+      await notify([league.owner_id], { kind: 'join', link: `/leagues/${league.id}`, body: `${user.display_name} joined ${league.name}` });
+      to = `/leagues/${league.id}`;
+    }
+  }
+  // Everyone also joins the open league, so there's someone to be ranked against from the first result.
+  const open = await joinOpenLeague(user.id, today);
+  // A result pasted on the landing page before signing up is posted now (a problem with it never loses the account).
+  if (paste) {
+    const found = detectGame(paste);
+    if (found) {
+      const pf = new FormData();
+      pf.set('game', found.game.id); pf.set('text', paste);
+      const saved = await recordScore(user, pf, to);
+      if (!invite && open && next === '/') to = `/leagues/${open.id}`;   // straight to where it ranks
+      ok(to, `Welcome! Your ${saved.game.name} ${formatScore(saved.game, saved.score)} is saved and ranked.`);
+    }
+  }
+  ok(to, invite ? 'Welcome! You\'re in the league. Paste today\'s results on the home page.' : `Welcome! You\'re in ${open ? 'The Krillion Open' : 'Daily League'}: paste today\'s results below to get ranked.`);
 }
 
 export async function login(fd) {
@@ -245,38 +276,44 @@ export async function createCustomGame(fd) {
 
 export async function submitScore(fd) {
   const user = await requireUser();
+  const { game, date, today } = await recordScore(user, fd, '/');
+  ok('/', date === today ? `${game.name} score saved.` : `${game.name} score saved for ${prettyDate(date)}.`);
+}
+
+// Check and save a result for this player; on a problem, go back to `back` with the reason.
+async function recordScore(user, fd, back) {
   const id = str(fd, 'game');
   const text = String(fd.get('text') ?? '').slice(0, 2000).trim();
   const manualInput = str(fd, 'manual');
   const game = (await gamesByIds([id]))[id];
-  if (!game) fail('/', 'Unknown game.');
+  if (!game) fail(back, 'Unknown game.');
 
   // The day is the player's local day, but never more than a day away from UTC.
   const today = await userToday();
   let date = today;
   const utc = todayIn('UTC');
-  if (date < addDays(utc, -1) || date > addDays(utc, 1)) fail('/', 'Your device date looks wrong.');
+  if (date < addDays(utc, -1) || date > addDays(utc, 1)) fail(back, 'Your device date looks wrong.');
 
   let score = null, puzzleNo = null, manual = false, flagged = false;
   if (text && game.parse) {
     const parsed = game.parse(text);
-    if (!parsed) fail('/', `That isn't a complete ${game.name} result. Use the game's Share button and paste everything it copies, unedited.`);
+    if (!parsed) fail(back, `That isn't a complete ${game.name} result. Use the game's Share button and paste everything it copies, unedited.`);
     ({ score, puzzleNo } = parsed);
     // The paste box reports when the pasted text was changed before posting; such results count but are marked.
     if (fd.get('edited') === '1') manual = true;
   } else {
     score = parseManual(game, manualInput);
-    if (score === null) fail('/', `Enter a valid ${game.name} score.`);
+    if (score === null) fail(back, `Enter a valid ${game.name} score.`);
     manual = true;
   }
   // Games with no share text (Kabloom) need their picture with the score, so the league can check it.
   let proof = null;
   if (game.proofRequired) {
     const file = fd.get('image');
-    if (!file || typeof file.arrayBuffer !== 'function' || !file.size) fail('/', `Add the ${game.name} picture with your score: it's the only proof there is.`);
-    if (file.size > 900_000) fail('/', 'That picture is too large.');
+    if (!file || typeof file.arrayBuffer !== 'function' || !file.size) fail(back, `Add the ${game.name} picture with your score: it's the only proof there is.`);
+    if (file.size > 900_000) fail(back, 'That picture is too large.');
     proof = Buffer.from(await file.arrayBuffer());
-    if (proof.length < 100 || proof[0] !== 0xff || proof[1] !== 0xd8) fail('/', 'That file isn\'t a picture.');
+    if (proof.length < 100 || proof[0] !== 0xff || proof[1] !== 0xd8) fail(back, 'That file isn\'t a picture.');
     manual = false;                       // typing the score in is the only way for this game, so it isn't marked
   }
 
@@ -284,7 +321,7 @@ export async function submitScore(fd) {
     // Reject results from a different day's puzzle.
     const expected = expectedPuzzle(game, today);
     if (expected !== null && Math.abs(puzzleNo - expected) > 1) {
-      fail('/', `That ${game.name} result isn't from today's puzzle.`);
+      fail(back, `That ${game.name} result isn't from today's puzzle.`);
     }
     // File the result under the day its puzzle belongs to, so a league always compares the same puzzle.
     date = puzzleDate(game, puzzleNo) ?? today;
@@ -301,7 +338,7 @@ export async function submitScore(fd) {
       'select 1 from scores where user_id = $1 and game_id = $2 and puzzle_no = $3',
       [user.id, id, puzzleNo]
     );
-    if (reused) fail('/', `You've already submitted ${game.name} #${puzzleNo}.`);
+    if (reused) fail(back, `You've already submitted ${game.name} #${puzzleNo}.`);
   }
 
   const res = await q(
@@ -309,13 +346,14 @@ export async function submitScore(fd) {
      values ($1, $2, $3, $4, $5, $6, $7, $8) on conflict (user_id, game_id, play_date) do nothing returning id`,
     [user.id, id, date, score, puzzleNo, text || null, manual, flagged]
   );
-  if (!res.length) fail('/', `You've already submitted ${game.name} for ${date === today ? 'today' : prettyDate(date)}. Scores are locked once posted.`);
+  if (!res.length) fail(back, `You've already submitted ${game.name} for ${date === today ? 'today' : prettyDate(date)}. Scores are locked once posted.`);
   if (proof) await q(`insert into proofs (score_id, mime, data) values ($1, 'image/jpeg', $2)`, [res[0].id, proof]);
   await q('insert into user_games (user_id, game_id) values ($1, $2) on conflict do nothing', [user.id, id]);
   // Tell league-mates in every league that counts this game.
   const mates = await q(
     `select m2.user_id, min(m.league_id) as league_id from league_members m
      join league_games g on g.league_id = m.league_id and g.game_id = $2 and ${NOT_REMOVED}
+     join leagues lo on lo.id = m.league_id and not lo.is_open
      join league_members m2 on m2.league_id = m.league_id and m2.user_id <> $1
      where m.user_id = $1 group by m2.user_id`,
     [user.id, id]
@@ -330,7 +368,7 @@ export async function submitScore(fd) {
   }
   // Personal bests and worsts, and league records: pop-ups (a failure here never loses the saved result).
   try { await checkMoments(user, game, res[0].id, Number(score), date, today); } catch (e) { console.error('moments', e); }
-  ok('/', date === today ? `${game.name} score saved.` : `${game.name} score saved for ${prettyDate(date)}.`);
+  return { game, date, today, score };
 }
 
 /* ---------- the weekly games vote ---------- */
@@ -341,6 +379,7 @@ export async function castVote(fd) {
   const path = `/leagues/${id}/vote`;
   const league = await membership(id, user.id);
   if (!league?.is_member) fail('/leagues', 'You are not in that league.');
+  if (league.is_open) fail(`/leagues/${id}`, 'The open league has no chat, game votes or reminders.');
   const week = openBallotWeek(await userToday());
   if (!week) fail(path, 'Voting is open from Friday until Sunday at 11:59pm.');
   if (!(await ballot(id, week)).some((i) => i.game.id === gameId)) fail(path, 'That game is not on this week\'s ballot.');
@@ -388,6 +427,7 @@ export async function nominateGame(fd) {
   const path = `/leagues/${id}/vote`;
   const league = await membership(id, user.id);
   if (!league?.is_member) fail('/leagues', 'You are not in that league.');
+  if (league.is_open) fail(`/leagues/${id}`, 'The open league has no chat, game votes or reminders.');
   const week = openBallotWeek(await userToday());
   if (!week) fail(path, 'Games can be put forward from Friday until Sunday at 11:59pm.');
   const game = (await gamesByIds([gameId]))[gameId];
@@ -781,6 +821,7 @@ export async function postMessage(fd) {
   const league = await membership(id, user.id);
   const path = `/leagues/${id}/chat`;
   if (!league?.is_member) fail('/leagues', 'You are not in that league.');
+  if (league.is_open) fail(`/leagues/${id}`, 'The open league has no chat, game votes or reminders.');
   if (!body) fail(path, 'Write a message first.');
   await q('insert into league_messages (league_id, user_id, body) values ($1, $2, $3)', [id, user.id, body]);
   const others = await q('select user_id from league_members where league_id = $1 and user_id <> $2', [id, user.id]);
@@ -795,6 +836,7 @@ export async function requestGame(fd) {
   const league = await membership(id, user.id);
   const path = `/leagues/${id}/chat`;
   if (!league?.is_member) fail('/leagues', 'You are not in that league.');
+  if (league.is_open) fail(`/leagues/${id}`, 'The open league has no chat, game votes or reminders.');
   const game = (await gamesByIds([gameId]))[gameId];
   if (!game) fail(path, 'Pick a game to request.');
   if (await q1(`select 1 from league_games g where league_id = $1 and game_id = $2 and ${NOT_REMOVED}`, [id, gameId])) fail(path, `${game.name} already counts in this league.`);
@@ -845,6 +887,7 @@ export async function nudge(fd) {
   const league = await membership(id, user.id);
   const path = `/leagues/${id}`;
   if (!league?.is_member) fail('/leagues', 'You are not in that league.');
+  if (league.is_open) fail(`/leagues/${id}`, 'The open league has no chat, game votes or reminders.');
   const game = (await gamesByIds([gameId]))[gameId];
   if (!game || !(await q1(`select 1 from league_games g where league_id = $1 and game_id = $2 and ${NOT_REMOVED}`, [id, gameId]))) fail(path, 'That game is not in this league.');
   const today = await userToday();

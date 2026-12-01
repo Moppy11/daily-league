@@ -152,11 +152,18 @@ export default async function LeaguePage({ params, searchParams }) {
         <CopyLink path={`/join/${league.code}`} />
       </div>
 
-      <div className="pills" aria-label="League sections">
+      {league.is_open && (
+        <div className="card open-note">
+          <p><b>🌍 The open league:</b> everyone on Daily League is in it, so you&apos;re ranked against other players from your first result. No chat, no reminders.</p>
+          <p className="muted small">It&apos;s better with people you know: a friends&apos; league has its own chat, weekly winner and bragging rights.</p>
+          <Link className="btn primary small" href="/leagues#create">Start a league with friends →</Link>
+        </div>
+      )}
+      {!league.is_open && <div className="pills" aria-label="League sections">
         <Link href={base} className="on">🏆 Table</Link>
         <Link href={`${base}/chat`} prefetch={false}>💬 Chat{unseen > 0 ? ` · ${unseen} new` : ''}</Link>
         <Link href={`${base}/vote`} prefetch={false}>🗳️ Games vote{openBallotWeek(today) ? ' · open' : ''}</Link>
-      </div>
+      </div>}
 
       <nav className="card play-strip" aria-label="Play today's games">
         <b>Play today</b>
@@ -332,7 +339,7 @@ export default async function LeaguePage({ params, searchParams }) {
             const ranked = rankDay(entries, g.higherBetter, weights[g.id] ?? 1);
             entries.sort((a, b) => ranked.get(a.user_id).rank - ranked.get(b.user_id).rank);
             const gone = removedDay.filter((r) => r.game_id === g.id);
-            const waiting = date === today ? members.filter((m) => !entries.some((e) => e.user_id === m.id) && !gone.some((r) => r.user_id === m.id)) : [];
+            const waiting = date === today && !league.is_open ? members.filter((m) => !entries.some((e) => e.user_id === m.id) && !gone.some((r) => r.user_id === m.id)) : [];
             return (
               <section className="card game-board" key={g.id}>
                 <div className="game-board-head">

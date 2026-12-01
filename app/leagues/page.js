@@ -88,7 +88,7 @@ export default async function Leagues({ searchParams }) {
         <Submit>Join</Submit>
       </form>
 
-      <h2>Create a league</h2>
+      <h2 id="create">Create a league</h2>
       <form action={createLeague} className="card stack">
         <label>League name<input name="name" required maxLength={40} placeholder="e.g. Office Dailies" /></label>
         <fieldset>

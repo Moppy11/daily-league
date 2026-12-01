@@ -17,7 +17,7 @@ export default async function VotePage({ params, searchParams }) {
   const user = await requireUser(`/leagues/${id}/vote`);
   if (!/^\d+$/.test(id)) notFound();
   const league = await q1(
-    `select l.id, l.name, l.owner_id from leagues l join league_members m on m.league_id = l.id and m.user_id = $2 where l.id = $1`, [Number(id), user.id]);
+    `select l.id, l.name, l.owner_id from leagues l join league_members m on m.league_id = l.id and m.user_id = $2 where l.id = $1 and not l.is_open`, [Number(id), user.id]);
   if (!league) notFound();
   const today = await userToday();
   const week = openBallotWeek(today);

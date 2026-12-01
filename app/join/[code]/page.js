@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { q, q1 } from '@/lib/db';
-import { getUser } from '@/lib/auth';
+import { getUser, gamesByIds } from '@/lib/auth';
 import { joinLeague } from '../../actions';
 import Submit from '../../Submit';
 
@@ -37,11 +37,20 @@ export default async function Join({ params }) {
     if (member.length) redirect(`/leagues/${league.id}`);
   }
   const next = encodeURIComponent(`/join/${code}`);
+  // Who's already in, and what they play, so the invite feels like joining people rather than a website.
+  const [people, games] = await Promise.all([
+    q(`select u.display_name from league_members m join users u on u.id = m.user_id where m.league_id = $1 order by m.joined_at limit 8`, [league.id]),
+    q(`select game_id from league_games where league_id = $1 and (removed_on is null or removed_on > current_date)`, [league.id]),
+  ]);
+  const gameInfo = Object.values(await gamesByIds(games.map((g) => g.game_id)));
   return (
     <section className="card narrow center-text">
       <p className="muted">You&apos;re invited to</p>
       <h1>🏆 {league.name}</h1>
       <p className="muted">Run by {league.owner} · {league.players} player{league.players === 1 ? '' : 's'}</p>
+      {people.length > 0 && <p className="join-people">{people.map((p) => p.display_name).join(' · ')}{league.players > people.length ? ` + ${league.players - people.length} more` : ''}</p>}
+      {gameInfo.length > 0 && <div className="game-pills join-games">{gameInfo.map((g) => <span key={g.id} className="play-chip">{g.emoji} {g.name}</span>)}</div>}
+      <p className="muted small">Paste your daily results, get ranked against everyone in the league, and someone wins every Sunday.</p>
       {user ? (
         <form action={joinLeague}>
           <input type="hidden" name="code" value={code} />
@@ -49,7 +58,7 @@ export default async function Join({ params }) {
         </form>
       ) : (
         <div className="row center">
-          <Link className="btn primary" href={`/signup?next=${next}`}>Sign up to join</Link>
+          <Link className="btn primary" href={`/signup?next=${next}`}>Join {league.name} →</Link>
           <Link className="btn" href={`/login?next=${next}`}>Log in</Link>
         </div>
       )}

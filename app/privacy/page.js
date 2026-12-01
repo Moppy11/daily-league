@@ -5,11 +5,11 @@ export default function Privacy() {
   return (
     <section className="card prose">
       <h1>Privacy</h1>
-      <p className="muted">Last updated 13 November 2026</p>
+      <p className="muted">Last updated 1 December 2026</p>
 
       <h2>What we keep</h2>
       <ul>
-        <li>Your username, display name and email address.</li>
+        <li>Your username, display name and, if you add one, your email address.</li>
         <li>Your password, stored only in scrambled (hashed) form. Nobody can read it, including us.</li>
         <li>The results you post, including the text you paste, and any screenshots you attach. Screenshots are deleted after 30 days.</li>
         <li>Your friends, leagues, chat messages, reactions, duels and notifications.</li>
@@ -21,7 +21,11 @@ export default function Privacy() {
         <li>Your email address is never shown to other players. It&apos;s used only for password reset links and messages about your account. The person who runs the site can see it, to help with account problems.</li>
         <li>Players in your leagues see the results you post there and your chat messages.</li>
         <li>Your stats page is visible to friends by default. You can make it public or private in your stats page settings.</li>
+        <li>Everyone joins The Krillion Open, a league with every player on the site, when they sign up. Its players see the display name and results you post in its games. You can leave it at any time from the league&apos;s page.</li>
       </ul>
+
+      <h2>Visit counts</h2>
+      <p>We count page visits with Vercel Web Analytics, so we can see which pages people reach. It uses no cookies and doesn&apos;t identify you: it records the page, the site you came from, and your country and type of device.</p>
 
       <h2>What we don&apos;t do</h2>
       <p>We don&apos;t sell your information, show ads, or share it with anyone except the services that run the site: hosting, the database, and the email service that delivers reset links.</p>

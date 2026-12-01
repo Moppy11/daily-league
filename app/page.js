@@ -21,8 +21,10 @@ export default async function Home({ searchParams }) {
   const sp = await searchParams;
   const user = await getUser();
   if (!user) {
-    const kn = expectedPuzzle(builtin('krillion'), await userToday());
-    return <Landing example={`Krillion #${kn} 🦐\n265\n\n🦑🏮🐟⬛🦑⬛🐟`} />;
+    const today = await userToday();
+    const kn = expectedPuzzle(builtin('krillion'), today);
+    const posted = (await q('select count(*)::int as n from scores where play_date = $1', [today]))[0].n;
+    return <Landing example={`Krillion #${kn} 🦐\n265\n\n🦑🏮🐟⬛🦑⬛🐟`} posted={posted} />;
   }
 
   const today = await userToday();

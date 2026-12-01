@@ -19,7 +19,7 @@ export default async function Chat({ params, searchParams }) {
     ? await q1(
         `select l.id, l.name, l.owner_id, u.display_name as admin from leagues l
          join users u on u.id = l.owner_id
-         join league_members m on m.league_id = l.id and m.user_id = $2 where l.id = $1`,
+         join league_members m on m.league_id = l.id and m.user_id = $2 where l.id = $1 and not l.is_open`,
         [Number(id), user.id]
       )
     : null;
