@@ -529,3 +529,25 @@ test('Farflung, Plain and Kabloom', () => {
   assert.equal(formatScore(k, 4), '4/7');
   assert.equal(k.proofRequired, true);
 });
+
+test('Chartered, Dartle and Peakle share texts', () => {
+  const ch = detectGame('Chartered · December 2 · 195/500\n🕰️ 75/225 · 📍120/225 · Bonus 0/50\nCan you beat me?\nhttps://playchartered.com/');
+  assert.equal(ch.game.id, 'chartered'); assert.equal(ch.score, 195);
+  assert.equal(puzzleDate(builtin('chartered'), ch.puzzleNo).slice(5), '12-02');
+  assert.equal(detectGame('195/500 · Chartered · December 2\nWhere 120 · When 75 · Bonus 0\nCan you beat me?').score, 195);
+  assert.equal(detectGame('Chartered · December 2 · 495/500\n🕰️ 75/225 · 📍120/225 · Bonus 0/50'), null); // parts don't add up
+
+  const bust = detectGame('Dartle #65 💥 bust on dart 3\n🟥🟨💥\ndartle.net');
+  assert.equal(bust.game.id, 'dartle'); assert.equal(bust.puzzleNo, 65); assert.equal(bust.score, 0);
+  assert.equal(detectGame('Dartle #65 🎯 100 in 2 darts\n🟨🎯⚪\nhttps://dartle.net').score, 100);
+  assert.equal(detectGame('Dartle #65 87, stood with 1 left\n🟥🟩⚪').score, 87);
+  assert.equal(detectGame('Dartle #65 92 in 3 darts\n🟥🟨🟩').score, 92);
+  assert.equal(detectGame('Dartle #65 (archive) 92 in 3 darts\n🟥🟨🟩'), null);
+  assert.equal(expectedPuzzle(builtin('dartle'), '2026-12-02'), 65);
+
+  const pk = detectGame('Peakle #55 ⛰️ 4 steps (1,200 m)\n🟩🟩🟩🟩🟥\npeakle.net');
+  assert.equal(pk.game.id, 'peakle'); assert.equal(pk.score, 4);
+  assert.equal(detectGame('Peakle #55 🏔️ Topped out! 12 steps (3,600 m)\n🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🏔️').score, 12);
+  assert.equal(detectGame('Peakle #55 ⛰️ 9 steps (1,200 m)\n🟩🟩🟩🟩🟥'), null);
+  assert.equal(expectedPuzzle(builtin('peakle'), '2026-12-02'), 55);
+});
