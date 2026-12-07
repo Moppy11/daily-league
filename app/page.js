@@ -8,7 +8,7 @@ import { addDays, prettyDate, weekStart } from '@/lib/dates';
 import { loadLeague } from '@/lib/league';
 import { standings, withPositions } from '@/lib/points';
 import { submitScore, respondInvite } from './actions';
-import { Flash, Medal } from './ui';
+import { Flash, Medal, Avatar, Bar, ordinal } from './ui';
 import ProofUpload from './ProofUpload';
 import ProofScoreForm from './ProofScoreForm';
 import ProofLink from './ProofLink';
@@ -65,6 +65,12 @@ export default async function Home({ searchParams }) {
     .map((l) => ({ l, recap: weekRecap(l.scores, l.games, l.members, lastWeek, l.opts) }))
     .filter((x) => x.recap);
   const remaining = games.filter((g) => !done[g.id]).length;
+  const tableFor = (l) => withPositions(standings(l.scores.filter((s) => s.play_date >= week), l.games, l.members, l.opts.win === l.opts.hcap ? l.opts.hcapNow : l.opts.week));
+  // The league the big card at the top shows: the first friends' league, or the open league if that's all there is.
+  const featured = leagues.find((l) => !l.league.is_open) ?? leagues[0];
+  const featTable = featured ? tableFor(featured) : [];
+  const featMe = featTable.find((r) => r.user.id === user.id);
+  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(week, i));
 
   return (
     <>
@@ -78,7 +84,40 @@ export default async function Home({ searchParams }) {
         </div>
         <div className="streak" title="Days in a row with a result posted">🔥 {streak}<small>day streak</small></div>
       </div>
+      <div className="week-strip" aria-label="This week">
+        {weekDays.map((d, i) => (
+          <span key={d} className={(d === today ? 'today ' : '') + (d > today ? 'future ' : '') + (played.has(d) ? 'played' : '')}
+            title={played.has(d) ? 'You posted a result' : d > today ? '' : 'No results'}>
+            <small>{'MTWTFSS'[i]}</small><b>{Number(d.slice(8))}</b><i />
+          </span>
+        ))}
+      </div>
       <Flash sp={sp} />
+      {featured && featMe && (() => {
+        const lead = featTable[0];
+        const top = featTable.slice(0, 3);
+        const rows = top.some((r) => r.user.id === user.id) ? top : [...top.slice(0, 2), featMe];
+        const max = Math.max(1, ...featTable.map((r) => r.total));
+        const gap = lead.total - featMe.total;
+        return (
+          <section className="hero-rank" aria-label={`Your place in ${featured.league.name}`}>
+            <small>{featured.league.name} · this week</small>
+            <div className="big">
+              <b>{ordinal(featMe.pos)}</b>
+              <span>{featMe.total} pts · {lead.total <= 0 && featMe.total === lead.total ? 'new week, all to play for'
+                : featMe.pos === 1 ? (featTable[1] && featTable[1].total < featMe.total ? `${featMe.total - featTable[1].total} clear of ${featTable[1].user.display_name}` : featTable[1] ? `level with ${featTable[1].user.display_name}` : 'top of the table')
+                : gap === 0 ? `level with ${lead.user.display_name}` : `${gap} behind ${lead.user.display_name}`}</span>
+            </div>
+            <div className="mini-race">
+              {rows.map((r) => (
+                <span key={r.user.id}><Avatar name={r.user.display_name} size={26} />
+                  <Bar pct={(r.total / max) * 100} tone={r.user.id === user.id ? 'violet' : 'white'} /><b>{r.total}</b></span>
+              ))}
+            </div>
+            <Link className="btn" href={remaining > 0 ? '/share' : `/leagues/${featured.league.id}`}>{remaining > 0 ? "Post today's results" : 'See the league →'}</Link>
+          </section>
+        );
+      })()}
       {recaps.map(({ l, recap }) => <WeeklyRecap key={l.league.id} recap={recap} league={l.league} me={user.id} dismiss showLink />)}
 
       {!user.email && (
@@ -104,6 +143,7 @@ export default async function Home({ searchParams }) {
       <div className="cols today">
       <div>
       <h2>Today&apos;s games</h2>
+      {games.length > 0 && <div className="today-progress"><Bar pct={((games.length - remaining) / games.length) * 100} tone="grad" /></div>}
       {games.length > 0 && <p className="muted small quick"><Link href="/share">Quick paste: drop in any result and we&apos;ll work out the game →</Link></p>}
       {games.length === 0 && (
         <div className="card empty">
@@ -160,11 +200,12 @@ export default async function Home({ searchParams }) {
         </div>
       )}
       {leagues.map((l) => {
-        const table = withPositions(standings(l.scores.filter((s) => s.play_date >= week), l.games, l.members, l.opts.win === l.opts.hcap ? l.opts.hcapNow : l.opts.week));
+        const table = tableFor(l);
         const me = table.find((r) => r.user.id === user.id);
         return (
           <Link href={`/leagues/${l.league.id}`} className="card league-row" key={l.league.id}>
             <Medal pos={me.pos} />
+            <Avatar name={l.league.name} size={36} />
             <span className="grow"><b>{l.league.name}</b><small className="muted">{l.members.length} player{l.members.length === 1 ? '' : 's'} · this week</small></span>
             <span className="pts">{me.total}<small>pts</small></span>
           </Link>

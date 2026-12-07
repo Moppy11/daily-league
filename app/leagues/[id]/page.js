@@ -12,7 +12,7 @@ import { openBallotWeek } from '@/lib/votes';
 import { loadLeague, ensureRecap } from '@/lib/league';
 import { standings, withPositions, rankDay, POINTS, OPEN_POINTS } from '@/lib/points';
 import { inviteFriend, leaveLeague, setLeagueGames, nudge, manageMember, queryScore, keepScore, removeScore, lastScore, restoreScore, laughRecord } from '../../actions';
-import { Flash, Medal } from '../../ui';
+import { Flash, Medal, Avatar } from '../../ui';
 import CopyLink from '../../CopyLink';
 import Submit from '../../Submit';
 import ProofLink from '../../ProofLink';
@@ -220,6 +220,28 @@ export default async function LeaguePage({ params, searchParams }) {
       )}
       {recapOpen && <WeeklyRecap recap={recap} league={league} me={user.id} dismiss />}
 
+      {table.length >= 2 && table[0].total > 0 && (() => {
+        // The top three of whichever table is showing, on a podium.
+        const [p1, p2, p3] = table;
+        const daysLeft = 6 - Math.round((new Date(today) - new Date(thisWeek)) / 864e5);
+        const spot = (r, cls, size) => r && (
+          <Link href={`/u/${r.user.username}`} className={cls}>
+            {cls === 'p1' && <span className="crown" aria-hidden="true">👑</span>}
+            <Avatar name={r.user.display_name} size={size} ring={cls === 'p1'} />
+            <b>{r.user.display_name}</b><small>{r.total < 0 ? `−${-r.total}` : r.total} pts</small>
+            <span className="step">{r.pos}</span>
+          </Link>
+        );
+        return (
+          <section className="podium-card" aria-label="Top three">
+            <span className="podium-note">{view === 'all' ? '🏛️ All-time top three' : daysLeft > 0 ? `⏳ ${daysLeft} day${daysLeft === 1 ? '' : 's'} left · winner crowned Sunday night` : '⏳ Last day · winner crowned tonight'}</span>
+            <div className="podium">
+              {spot(p2, 'p2', 58) || <span />}{spot(p1, 'p1', 80)}{spot(p3, 'p3', 52) || <span />}
+            </div>
+          </section>
+        );
+      })()}
+
       <div className="cols">
         <div>
           <div className="table-head">
@@ -254,7 +276,7 @@ export default async function LeaguePage({ params, searchParams }) {
                           : <span className="move down" title={`Down ${r.pos - before[r.user.id]} today`}>▼</span>
                       )}
                     </td>
-                    <td className="left name"><Link href={`/u/${r.user.username}`}>{r.user.display_name}</Link></td>
+                    <td className="left name"><span className="name-cell"><Avatar name={r.user.display_name} size={30} /><Link href={`/u/${r.user.username}`}>{r.user.display_name}</Link></span></td>
                     <td>{r.played}</td>
                     {view !== 'handicap' && <td>{r.wins}</td>}
                     {view === 'all'
@@ -356,6 +378,7 @@ export default async function LeaguePage({ params, searchParams }) {
                       <li key={s.id}>
                         <span className="board-row">
                           <Medal pos={ranked.get(s.user_id).rank} />
+                          <Avatar name={byId[s.user_id].display_name} size={26} />
                           <Link className="player grow" href={`/u/${byId[s.user_id].username}`}>{byId[s.user_id].display_name}</Link>
                           {s.manual && <span className="mark" title={s.pasted ? 'Edited after pasting, not verified' : 'Typed by hand, not verified'}>✍️</span>}
                           {s.flagged && <span className="mark" title="Puzzle number differs from other players">⚠️</span>}

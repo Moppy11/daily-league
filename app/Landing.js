@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { GAMES } from '@/lib/games';
 import { POINTS } from '@/lib/points';
 import TryPaste from './TryPaste';
+import { Avatar, Bar } from './ui';
 
 const EXAMPLE = [
   ['Sam', 21, 9, 24, 152], ['Priya', 21, 7, 17, 139], ['Jordan', 19, 4, 10, 118], ['Alex', 14, 1, 3, 77],
@@ -14,28 +15,25 @@ export default function Landing({ example, posted = 0 }) {
   const others = GAMES.length - 1;
   return (
     <div className="landing">
-      <section className="hero sea">
-        <div className="bubbles" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>
+      <section className="hero nl">
         <div className="hero-copy">
-          <h1>Rank your friends on <span className="krill">Krillion</span> 🦐</h1>
-          <p className="hero-sub">…and {others} other daily games. Paste your score, get ranked against everyone, and someone wins every Sunday.</p>
+          <h1>Your group chat, <span className="hl">ranked.</span></h1>
+          <p className="hero-sub">Paste your <span className="kchip">🦐 Krillion</span> and {others} other daily games. Points every day, and someone wins every Sunday.</p>
           <div className="row hero-cta">
-            <Link className="btn primary big" href="/signup">Start playing, it&apos;s free</Link>
+            <Link className="btn primary big" href="/signup">Start a league, it&apos;s free</Link>
           </div>
           <p className="hero-fine">free · no app to download · 20 seconds · <Link href="/login">or log in</Link></p>
           {posted >= 200 && <p className="hero-live"><span className="dot" /> {posted} results posted today</p>}
         </div>
-        <div className="hero-table card" aria-label="An example league table">
-          <div className="hero-table-head"><b>🏆 The Group Chat</b><span className="muted small">ends Sunday</span></div>
-          <ol>
-            {HERO.map(([name, pts, today], i) => (
-              <li key={name} className={i === 0 ? 'lead' : ''}>
-                <span className="pos">{i === 0 ? '👑' : i + 1}</span><span className="grow">{name}</span>
-                <span className="plus-cell">{today}</span><b>{pts}</b>
-              </li>
+        <div className="stack3" aria-label="An example league">
+          <div className="fl f1"><small>🦐 Krillion #145</small><b>465</b><span>🏮🦑🏮🏮🦑🦑🐟</span></div>
+          <div className="fl f2">
+            <small>🏆 The Group Chat · ends Sunday</small>
+            {HERO.slice(0, 3).map(([name, pts], i) => (
+              <div key={name} className="fl-row"><Avatar name={name} size={26} /><Bar pct={(pts / HERO[0][1]) * 100} tone={i ? 'grey' : 'gold'} /><b>{pts}</b></div>
             ))}
-          </ol>
-          <p className="hero-games">🦐 Krillion · ⛳ Daily Holes · 📍 Farflung · ✈️ Plain + more</p>
+          </div>
+          <div className="fl f3"><span aria-hidden="true">👑</span><Avatar name={HERO[0][0]} size={40} ring /><b>{HERO[0][0]} won the week</b></div>
         </div>
       </section>
 

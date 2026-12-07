@@ -13,7 +13,7 @@ import Moments from './Moments';
 import { unseenMoments } from '@/lib/moments';
 import VotePrompt from './VotePrompt';
 import OncePopup from './OncePopup';
-import { q1 } from '@/lib/db';
+import { q, q1 } from '@/lib/db';
 import { votePrompts } from '@/lib/votes';
 
 const DESCRIPTION = 'Rank your friends on Krillion and 30 other daily games. Paste your score, get ranked, and someone wins every Sunday. Free, no app.';
@@ -26,12 +26,13 @@ export const metadata = {
   twitter: { card: 'summary_large_image', title: 'Daily League', description: DESCRIPTION },
   appleWebApp: { capable: true, title: 'Daily League', statusBarStyle: 'default' },
 };
-export const viewport = { width: 'device-width', initialScale: 1, themeColor: '#2f6bff' };
+export const viewport = { width: 'device-width', initialScale: 1, themeColor: '#f5f4f9' };
 
 export default async function RootLayout({ children }) {
   const user = await getUser();
-  let alerts = 0, moments = [], votes = [], intro = false;
+  let alerts = 0, moments = [], votes = [], intro = false, leagues = [];
   if (user) {
+    leagues = await q(`select l.id, l.name, l.is_open from leagues l join league_members m on m.league_id = l.id where m.user_id = $1 order by l.is_open, l.id`, [user.id]);
     moments = await unseenMoments(user.id);
     // The handicap announcement: once for everyone, after any moments.
     if (!moments.length) intro = !(await q1(`select 1 from user_flags where user_id = $1 and key = 'news:handicap'`, [user.id]));
@@ -60,15 +61,16 @@ export default async function RootLayout({ children }) {
           </OncePopup>
         )}
         {votes.length > 0 && <VotePrompt prompts={votes} />}
-        <header className="top">
-          <Link href="/" className="brand"><img src="/logo.png" alt="" width="26" height="26" /> Daily League</Link>
-          {user && <Nav username={user.username} alerts={alerts} />}
+        <header className={'top' + (user ? ' signed-in' : '')}>
+          <Link href="/" className="brand"><img src="/logo.png" alt="" width="26" height="26" /> <span className="brand-text">Daily League</span></Link>
+          {user && <Nav username={user.username} name={user.display_name} alerts={alerts} leagues={leagues} />}
           <ThemeToggle />
           {user && <Link href="/settings" className="link" aria-label="Settings" title="Settings">⚙️</Link>}
           {user && <LogoutButton />}
+          {!user && <Link href="/login" className="btn small">Log in</Link>}
         </header>
-        <main>{children}</main>
-        <footer className={'foot' + (user ? ' with-nav' : '')}>
+        <main className={user ? 'signed-in' : ''}>{children}</main>
+        <footer className={'foot' + (user ? ' with-nav signed-in' : '')}>
           <span>Daily League</span> · <Link href="/privacy">Privacy</Link> · <Link href="/#games">Supported games</Link>
           {!user && <> · <Link href="/signup">Sign up</Link></>}
         </footer>
