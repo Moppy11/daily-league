@@ -8,7 +8,7 @@ const EVERY = 5000; // ms on each league before sliding to the next
 // The big "where you are" card on Today, one slide per league. It moves on by itself every few seconds
 // (not while the pointer or keyboard focus is on it, or the tab is hidden), and the arrows, dots or a swipe
 // move it by hand.
-export default function LeagueCarousel({ cards, remaining }) {
+export default function LeagueCarousel({ cards }) {
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
   const [tick, setTick] = useState(0);          // bumped by a manual move, to restart the timer
@@ -42,7 +42,9 @@ export default function LeagueCarousel({ cards, remaining }) {
                 <span key={r.id}><Avatar name={r.name} size={26} /><Bar pct={(r.total / c.max) * 100} tone={r.me ? 'violet' : 'white'} /><b>{r.total}</b></span>
               ))}
             </div>
-            <Link className="btn" href={remaining > 0 ? '/share' : `/leagues/${c.id}`}>{remaining > 0 ? "Post today's results" : 'See the league →'}</Link>
+            {c.left > 0
+              ? <Link className="btn" href="/share">Post today's results</Link>
+              : <Link className="btn done" href={`/leagues/${c.id}`}>✓ All games completed</Link>}
           </div>
         ))}
       </div>

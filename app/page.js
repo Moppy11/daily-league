@@ -80,6 +80,7 @@ export default async function Home({ searchParams }) {
     const rows = top.some((r) => r.user.id === user.id) ? top : [...top.slice(0, 2), me];
     return {
       id: l.league.id, name: l.league.name, pos: ordinal(me.pos), total: me.total, line,
+      left: Object.keys(l.liveGames).filter((id) => !done[id]).length, // this league's games still to post today
       max: Math.max(1, ...table.map((r) => r.total)),
       rows: rows.map((r) => ({ id: r.user.id, name: r.user.display_name, total: r.total, me: r.user.id === user.id })),
     };
@@ -107,7 +108,7 @@ export default async function Home({ searchParams }) {
         ))}
       </div>
       <Flash sp={sp} />
-      {cards.length > 0 && <LeagueCarousel cards={cards} remaining={remaining} />}
+      {cards.length > 0 && <LeagueCarousel cards={cards} />}
       {recaps.map(({ l, recap }) => <WeeklyRecap key={l.league.id} recap={recap} league={l.league} me={user.id} dismiss showLink />)}
 
       {!user.email && (
