@@ -10,13 +10,10 @@ const names = (r) => (r.users.length > 3 ? `${r.users.length} players` : r.users
 // Last week's recap for one league: the winner, the final table, and game by game who won most,
 // the best and the worst result. `dismiss` shows the "Got it" button that hides it until next week.
 export default function WeeklyRecap({ recap, league, me, dismiss = false, showLink = false }) {
-  const { week, table, winners, perGame } = recap;
+  const { week, table, kind, winners, other, perGame } = recap;
   const myRow = table.findIndex((r) => r.user.id === me);
-  let pos = 0;
-  const rows = table.map((r, i) => {
-    if (i === 0 || r.total !== table[i - 1].total) pos = i + 1;
-    return { ...r, pos };
-  });
+  const rows = ranked(table);
+  const label = (k) => (k === 'handicap' ? 'Handicap table' : 'Points table');
   return (
     <section className="card recap">
       <div className="recap-head">
@@ -46,23 +43,23 @@ export default function WeeklyRecap({ recap, league, me, dismiss = false, showLi
       {myRow > 0 && <p className="small">You finished <b>{ordinal(rows[myRow].pos)}</b> with {rows[myRow].total} pts.</p>}
       {myRow === -1 && <p className="small muted">You didn&apos;t post last week. New week, fresh start.</p>}
 
-      <h3>Final table</h3>
-      <div className="table-wrap">
-        <table className="recap-table">
-          <thead><tr><th>Position</th><th className="left">Player</th><th>Played</th><th>Wins</th><th>Points</th></tr></thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.user.id} className={r.user.id === me ? 'me' : ''}>
-                <td><Medal pos={r.pos} /></td>
-                <td className="left name">{r.user.display_name}</td>
-                <td>{r.played}</td>
-                <td>{r.wins}</td>
-                <td className="pts-cell">{r.total}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {other && other.winners.length > 0 && (
+        <div className="recap-winner other">
+          <span className="trophy">{other.kind === 'handicap' ? '⚖️' : '📊'}</span>
+          <div>
+            <b>{other.winners.map((u) => (u.id === me ? 'You' : u.display_name)).join(' & ')}</b>
+            {other.winners.length > 1 ? ' shared' : ' won'} the {label(other.kind)}
+            <div className="muted small">{other.table[0].total} pts{other.kind === 'handicap' && other.table[0].bonus ? ` · started on ${other.table[0].bonus}` : ''}</div>
+          </div>
+        </div>
+      )}
+
+      <h3>Final table{other ? ` · ${label(kind)}` : ''}</h3>
+      <RecapTable rows={rows} me={me} start={kind === 'handicap'} />
+      {other && <>
+        <h3>{label(other.kind)}</h3>
+        <RecapTable rows={ranked(other.table)} me={me} start={other.kind === 'handicap'} />
+      </>}
 
       <h3>Game by game</h3>
       <div className="grid recap-games">
@@ -82,6 +79,38 @@ export default function WeeklyRecap({ recap, league, me, dismiss = false, showLi
       </div>
       {showLink && <p className="small"><Link href={`/leagues/${league.id}`}>Open {league.name} →</Link></p>}
     </section>
+  );
+}
+
+// Positions, with ties sharing a place.
+function ranked(table) {
+  let pos = 0;
+  return table.map((r, i) => {
+    if (i === 0 || r.total !== table[i - 1].total) pos = i + 1;
+    return { ...r, pos };
+  });
+}
+
+// One final table. `start` adds the handicap starting score column.
+function RecapTable({ rows, me, start }) {
+  return (
+    <div className="table-wrap">
+      <table className="recap-table">
+        <thead><tr><th>Position</th><th className="left">Player</th><th>Played</th><th>Wins</th>{start && <th>Start</th>}<th>Points</th></tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.user.id} className={r.user.id === me ? 'me' : ''}>
+              <td><Medal pos={r.pos} /></td>
+              <td className="left name">{r.user.display_name}</td>
+              <td>{r.played}</td>
+              <td>{r.wins}</td>
+              {start && <td className="muted">{r.bonus || 0}</td>}
+              <td className="pts-cell">{r.total}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
