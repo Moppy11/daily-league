@@ -15,6 +15,7 @@ import ProofLink from './ProofLink';
 import PasteBox from './PasteBox';
 import Submit from './Submit';
 import WeeklyRecap from './WeeklyRecap';
+import LeagueCarousel from './LeagueCarousel';
 import { weekRecap } from '@/lib/records';
 
 export default async function Home({ searchParams }) {
@@ -66,10 +67,23 @@ export default async function Home({ searchParams }) {
     .filter((x) => x.recap);
   const remaining = games.filter((g) => !done[g.id]).length;
   const tableFor = (l) => withPositions(standings(l.scores.filter((s) => s.play_date >= week), l.games, l.members, l.opts.win === l.opts.hcap ? l.opts.hcapNow : l.opts.week));
-  // The league the big card at the top shows: the first friends' league, or the open league if that's all there is.
-  const featured = leagues.find((l) => !l.league.is_open) ?? leagues[0];
-  const featTable = featured ? tableFor(featured) : [];
-  const featMe = featTable.find((r) => r.user.id === user.id);
+  // The big cards at the top: one per league, friends' leagues first and the open league last.
+  const cards = [...leagues].sort((a, b) => a.league.is_open - b.league.is_open).map((l) => {
+    const table = tableFor(l);
+    const me = table.find((r) => r.user.id === user.id);
+    if (!me) return null;
+    const lead = table[0], next = table[1], gap = lead.total - me.total;
+    const line = lead.total <= 0 && me.total === lead.total ? 'new week, all to play for'
+      : me.pos === 1 ? (next && next.total < me.total ? `${me.total - next.total} clear of ${next.user.display_name}` : next ? `level with ${next.user.display_name}` : 'top of the table')
+      : gap === 0 ? `level with ${lead.user.display_name}` : `${gap} behind ${lead.user.display_name}`;
+    const top = table.slice(0, 3);
+    const rows = top.some((r) => r.user.id === user.id) ? top : [...top.slice(0, 2), me];
+    return {
+      id: l.league.id, name: l.league.name, pos: ordinal(me.pos), total: me.total, line,
+      max: Math.max(1, ...table.map((r) => r.total)),
+      rows: rows.map((r) => ({ id: r.user.id, name: r.user.display_name, total: r.total, me: r.user.id === user.id })),
+    };
+  }).filter(Boolean);
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(week, i));
 
   return (
@@ -93,31 +107,7 @@ export default async function Home({ searchParams }) {
         ))}
       </div>
       <Flash sp={sp} />
-      {featured && featMe && (() => {
-        const lead = featTable[0];
-        const top = featTable.slice(0, 3);
-        const rows = top.some((r) => r.user.id === user.id) ? top : [...top.slice(0, 2), featMe];
-        const max = Math.max(1, ...featTable.map((r) => r.total));
-        const gap = lead.total - featMe.total;
-        return (
-          <section className="hero-rank" aria-label={`Your place in ${featured.league.name}`}>
-            <small>{featured.league.name} · this week</small>
-            <div className="big">
-              <b>{ordinal(featMe.pos)}</b>
-              <span>{featMe.total} pts · {lead.total <= 0 && featMe.total === lead.total ? 'new week, all to play for'
-                : featMe.pos === 1 ? (featTable[1] && featTable[1].total < featMe.total ? `${featMe.total - featTable[1].total} clear of ${featTable[1].user.display_name}` : featTable[1] ? `level with ${featTable[1].user.display_name}` : 'top of the table')
-                : gap === 0 ? `level with ${lead.user.display_name}` : `${gap} behind ${lead.user.display_name}`}</span>
-            </div>
-            <div className="mini-race">
-              {rows.map((r) => (
-                <span key={r.user.id}><Avatar name={r.user.display_name} size={26} />
-                  <Bar pct={(r.total / max) * 100} tone={r.user.id === user.id ? 'violet' : 'white'} /><b>{r.total}</b></span>
-              ))}
-            </div>
-            <Link className="btn" href={remaining > 0 ? '/share' : `/leagues/${featured.league.id}`}>{remaining > 0 ? "Post today's results" : 'See the league →'}</Link>
-          </section>
-        );
-      })()}
+      {cards.length > 0 && <LeagueCarousel cards={cards} remaining={remaining} />}
       {recaps.map(({ l, recap }) => <WeeklyRecap key={l.league.id} recap={recap} league={l.league} me={user.id} dismiss showLink />)}
 
       {!user.email && (
