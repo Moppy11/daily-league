@@ -8,7 +8,7 @@ import { addDays, prettyDate, weekStart } from '@/lib/dates';
 import { loadLeague } from '@/lib/league';
 import { standings, withPositions } from '@/lib/points';
 import { submitScore, respondInvite } from './actions';
-import { Flash, Medal, Avatar, Bar, ordinal } from './ui';
+import { Flash, Medal, Avatar, avatarColours, Bar, ordinal } from './ui';
 import ProofUpload from './ProofUpload';
 import ProofScoreForm from './ProofScoreForm';
 import ProofLink from './ProofLink';
@@ -78,11 +78,12 @@ export default async function Home({ searchParams }) {
       : gap === 0 ? `level with ${lead.user.display_name}` : `${gap} behind ${lead.user.display_name}`;
     const top = table.slice(0, 3);
     const rows = top.some((r) => r.user.id === user.id) ? top : [...top.slice(0, 2), me];
+    const colours = avatarColours(l.members);
     return {
       id: l.league.id, name: l.league.name, pos: ordinal(me.pos), total: me.total, line,
       left: Object.keys(l.liveGames).filter((id) => !done[id]).length, // this league's games still to post today
       max: Math.max(1, ...table.map((r) => r.total)),
-      rows: rows.map((r) => ({ id: r.user.id, name: r.user.display_name, total: r.total, me: r.user.id === user.id })),
+      rows: rows.map((r) => ({ id: r.user.id, name: r.user.display_name, total: r.total, me: r.user.id === user.id, colour: colours[r.user.id] })),
     };
   }).filter(Boolean);
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(week, i));

@@ -39,7 +39,7 @@ export default function LeagueCarousel({ cards }) {
             <div className="big"><b>{c.pos}</b><span>{c.total} pts · {c.line}</span></div>
             <div className="mini-race">
               {c.rows.map((r) => (
-                <span key={r.id}><Avatar name={r.name} size={26} /><Bar pct={(r.total / c.max) * 100} tone={r.me ? 'violet' : 'white'} /><b>{r.total}</b></span>
+                <span key={r.id}><Avatar name={r.name} colour={r.colour} size={26} /><Bar pct={(r.total / c.max) * 100} tone={r.me ? 'violet' : 'white'} /><b>{r.total}</b></span>
               ))}
             </div>
             {c.left > 0
