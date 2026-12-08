@@ -12,20 +12,25 @@ export function Medal({ pos }) {
 // A round initial with a colour picked from the name, so each player keeps the same colour everywhere.
 // Inside a league, avatarColours() hands out the colours so no two members share one while there are enough to go round.
 const AV_COLOURS = [['#494fdf', '#9ea2ff'], ['#00a87e', '#7be0c3'], ['#ec7e00', '#ffc98a'], ['#e61e49', '#ff9aae'], ['#007bc2', '#8fd3ff'],
-  ['#8a3ffc', '#d4b8ff'], ['#b8860b', '#f5d36b'], ['#0f766e', '#5eead4'], ['#c2185b', '#ff8fc7'], ['#4d7c0f', '#bef264'],
+  ['#8a3ffc', '#d4b8ff'], ['#b8860b', '#f5d36b'], ['#26262b', '#6b6b76'], ['#c2185b', '#ff8fc7'], ['#4d7c0f', '#bef264'],
   ['#475569', '#b6c2d4'], ['#7c4a1e', '#d9a874']];
 const nameHash = (name) => { let h = 0; for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 
+// Colours that look alike side by side (greens, blue-purples, warm browns, reds, greys). A league tries not to
+// use two from one family before it has to.
+const AV_FAMILY = [0, 1, 2, 3, 0, 0, 2, 4, 3, 1, 4, 2];
+
 // { userId: colour index } for a league. Members are taken in id order (so people who were there first keep their
-// colour when someone joins); each gets their usual colour if it's free, otherwise the next free one. Once every
-// colour is taken (a big league), the rest fall back to their usual colour.
+// colour when someone joins). Each gets their usual colour if nobody has one like it, otherwise the next colour
+// whose family is still unused, otherwise the next unused colour. Past 12 members colours repeat.
 export function avatarColours(members) {
-  const used = new Set(), out = {};
+  const used = new Set(), families = new Set(), out = {};
+  const n = AV_COLOURS.length;
   for (const m of [...members].sort((a, b) => a.id - b.id)) {
-    const want = nameHash(m.display_name) % AV_COLOURS.length;
-    let c = want;
-    if (used.size < AV_COLOURS.length) while (used.has(c)) c = (c + 1) % AV_COLOURS.length;
-    used.add(c); out[m.id] = c;
+    const want = nameHash(m.display_name) % n;
+    const order = Array.from({ length: n }, (_, i) => (want + i) % n);
+    const c = order.find((x) => !used.has(x) && !families.has(AV_FAMILY[x])) ?? order.find((x) => !used.has(x)) ?? want;
+    used.add(c); families.add(AV_FAMILY[c]); out[m.id] = c;
   }
   return out;
 }
