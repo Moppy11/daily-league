@@ -30,8 +30,9 @@ export default async function Home({ searchParams }) {
   }
 
   const today = await userToday();
-  const [mine, leagueRows, invites, requests, dates] = await Promise.all([
+  const [mine, hiddenRows, leagueRows, invites, requests, dates] = await Promise.all([
     q('select game_id from user_games where user_id = $1', [user.id]),
+    q('select game_id from hidden_games where user_id = $1', [user.id]),
     q(`select l.id from leagues l join league_members m on m.league_id = l.id where m.user_id = $1 order by l.id`, [user.id]),
     q(`select l.id, l.name, u.display_name as inviter from league_invites i
        join leagues l on l.id = i.league_id join users u on u.id = i.invited_by where i.user_id = $1`, [user.id]),
@@ -41,7 +42,9 @@ export default async function Home({ searchParams }) {
 
   const leagues = (await Promise.all(leagueRows.map((r) => loadLeague(r.id)))).filter(Boolean);
   const ids = new Set(mine.map((r) => r.game_id));
-  for (const l of leagues) for (const id of Object.keys(l.liveGames)) ids.add(id);
+  // Your leagues' games show too, unless you've turned them off on the Games page.
+  const hidden = new Set(hiddenRows.map((r) => r.game_id));
+  for (const l of leagues) for (const id of Object.keys(l.liveGames)) if (!hidden.has(id)) ids.add(id);
   const games = Object.values(await gamesByIds([...ids])).sort((a, b) => a.name.localeCompare(b.name));
   const todays = await q(
     `select s.id, s.game_id, s.score, s.manual, exists (select 1 from proofs p where p.score_id = s.id) as has_proof

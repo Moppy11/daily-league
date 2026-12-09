@@ -1,6 +1,7 @@
 import { q } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { GAMES, customToGame } from '@/lib/games';
+import { NOT_REMOVED } from '@/lib/league';
 import { toggleGame, createCustomGame } from '../actions';
 import { Flash } from '../ui';
 import Submit from '../Submit';
@@ -8,7 +9,14 @@ import Submit from '../Submit';
 export default async function GamesPage({ searchParams }) {
   const sp = await searchParams;
   const user = await requireUser('/games');
-  const mine = new Set((await q('select game_id from user_games where user_id = $1', [user.id])).map((r) => r.game_id));
+  // Playing = on your Today page: your own picks, plus your leagues' games you haven't turned off.
+  const mine = new Set((await q(
+    `select game_id from user_games where user_id = $1
+     union select g.game_id from league_games g join league_members m on m.league_id = g.league_id
+       where m.user_id = $1 and ${NOT_REMOVED}
+       and g.game_id not in (select game_id from hidden_games where user_id = $1)`,
+    [user.id]
+  )).map((r) => r.game_id));
   // Custom games you made, play, or that one of your leagues uses.
   const custom = (await q(
     `select * from custom_games where created_by = $1

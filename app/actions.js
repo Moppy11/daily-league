@@ -250,9 +250,22 @@ export async function toggleGame(fd) {
   const id = str(fd, 'game');
   const games = await gamesByIds([id]);
   if (!games[id]) fail('/games', 'Unknown game.');
-  const has = await q1('select 1 from user_games where user_id = $1 and game_id = $2', [user.id, id]);
-  if (has) await q('delete from user_games where user_id = $1 and game_id = $2', [user.id, id]);
-  else await q('insert into user_games (user_id, game_id) values ($1, $2)', [user.id, id]);
+  // "Playing" means it's on your Today page: picked by you, or played by one of your leagues and not turned off.
+  const playing = await q1(
+    `select 1 where exists (select 1 from user_games where user_id = $1 and game_id = $2)
+       or (exists (select 1 from league_games g join league_members m on m.league_id = g.league_id
+                   where m.user_id = $1 and g.game_id = $2 and ${NOT_REMOVED})
+           and not exists (select 1 from hidden_games where user_id = $1 and game_id = $2))`,
+    [user.id, id]
+  );
+  if (playing) {
+    await q('delete from user_games where user_id = $1 and game_id = $2', [user.id, id]);
+    await q('insert into hidden_games (user_id, game_id) values ($1, $2) on conflict do nothing', [user.id, id]);
+  } else {
+    await q('insert into user_games (user_id, game_id) values ($1, $2) on conflict do nothing', [user.id, id]);
+    await q('delete from hidden_games where user_id = $1 and game_id = $2', [user.id, id]);
+  }
+  revalidatePath('/');
   revalidatePath('/games');
 }
 
@@ -349,6 +362,7 @@ async function recordScore(user, fd, back) {
   if (!res.length) fail(back, `You've already submitted ${game.name} for ${date === today ? 'today' : prettyDate(date)}. Scores are locked once posted.`);
   if (proof) await q(`insert into proofs (score_id, mime, data) values ($1, 'image/jpeg', $2)`, [res[0].id, proof]);
   await q('insert into user_games (user_id, game_id) values ($1, $2) on conflict do nothing', [user.id, id]);
+  await q('delete from hidden_games where user_id = $1 and game_id = $2', [user.id, id]); // posting a game turns it back on
   // Tell league-mates in every league that counts this game.
   const mates = await q(
     `select m2.user_id, min(m.league_id) as league_id from league_members m
