@@ -871,3 +871,9 @@ main { padding-bottom: 130px; }
 /* Phones: the league table is tight, so names get the room and the avatars sit out. */
 @media (max-width: 520px) { .league-table .name-cell .av { display: none; } }
 @media (max-width: 520px) { .table-head h2 { white-space: nowrap; font-size: 1.15rem; } .table-head .seg a { padding: 7px 11px; white-space: nowrap; font-size: .82rem; } }
+
+/* FAQ: one question per row, tap to open. */
+.faq details { border-top: 1px solid var(--line, rgba(127,127,127,.25)); padding: 12px 0; }
+.faq details:last-of-type { border-bottom: 1px solid var(--line, rgba(127,127,127,.25)); }
+.faq summary { cursor: pointer; font-weight: 700; color: var(--text); list-style-position: inside; }
+.faq details p { margin: 8px 0 0; }

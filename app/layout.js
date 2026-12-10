@@ -71,7 +71,8 @@ export default async function RootLayout({ children }) {
         </header>
         <main className={user ? 'signed-in' : ''}>{children}</main>
         <footer className={'foot' + (user ? ' with-nav signed-in' : '')}>
-          <span>Daily League</span> · <Link href="/privacy">Privacy</Link> · <Link href="/#games">Supported games</Link>
+          <span>Daily League</span> · <Link href="/faq">FAQ</Link> · <Link href="/privacy">Privacy</Link> · <Link href="/#games">Supported games</Link>
+          {process.env.CONTACT_EMAIL && <> · <a href={`mailto:${process.env.CONTACT_EMAIL}`}>Contact</a></>}
           {!user && <> · <Link href="/signup">Sign up</Link></>}
         </footer>
       </body>
