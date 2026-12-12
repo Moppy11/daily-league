@@ -881,13 +881,24 @@ main { padding-bottom: 130px; }
 /* League page: Play / Post result above each game's table, the post form opening underneath. */
 .game-board-head { flex-wrap: wrap; }
 .row-actions { display: flex; gap: 6px; }
-.post-panel { flex-basis: 100%; display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .28s cubic-bezier(.22,.8,.24,1), opacity .2s; }
+.post-panel { flex-basis: 100%; display: grid; grid-template-rows: 0fr; opacity: 0; }
 .post-panel > div { overflow: hidden; }
 .post-panel.open { grid-template-rows: 1fr; opacity: 1; }
 .post-panel.open > div { padding-top: 10px; }
 
-/* Buttons: a small lift on hover and a press-in on tap. */
-.btn { transition: transform .15s cubic-bezier(.22,.8,.24,1), box-shadow .15s, background-color .15s, color .15s; }
-.btn:hover:not([disabled]) { transform: translateY(-1px); }
-.btn:active:not([disabled]) { transform: translateY(0) scale(.96); transition-duration: .06s; }
-@media (prefers-reduced-motion: reduce) { .btn, .post-panel { transition: none; } .btn:hover:not([disabled]), .btn:active:not([disabled]) { transform: none; } }
+/* Buttons: a bouncy spring. A small lift on hover, a squash on tap that springs back.
+   Uses the separate scale/translate properties so it never fights an element's own transform (e.g. .hero-arrow). */
+.btn, .fab, .tabs.dock a, .pills a, a.play-chip, .seg a, .side-nav a, .hero-arrow, .hero-dots button, .alert-close, .proof-close, .theme-switch {
+  transition: scale .35s cubic-bezier(.34,1.56,.64,1), translate .35s cubic-bezier(.34,1.56,.64,1), box-shadow .2s, background-color .2s, color .2s, width .3s, flex-grow .35s cubic-bezier(.34,1.56,.64,1);
+}
+.btn:hover:not([disabled]), .fab:hover, .pills a:hover, a.play-chip:hover { translate: 0 -1px; }
+.btn:active:not([disabled]), .fab:active, .tabs.dock a:active, .pills a:active, a.play-chip:active, .seg a:active, .side-nav a:active,
+.hero-arrow:active, .hero-dots button:active, .alert-close:active, .proof-close:active, .theme-switch:active { translate: 0 0; scale: .88; transition-duration: .08s; }
+.post-panel { transition: grid-template-rows .45s cubic-bezier(.34,1.56,.64,1), opacity .25s; }
+.post-panel.open > div { animation: pop .45s cubic-bezier(.34,1.56,.64,1); }
+@keyframes pop { from { transform: scale(.94) translateY(-6px); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .btn, .fab, .tabs.dock a, .pills a, a.play-chip, .seg a, .side-nav a, .hero-arrow, .hero-dots button, .alert-close, .proof-close, .theme-switch, .post-panel { transition: none; }
+  .post-panel.open > div { animation: none; }
+  .btn, .fab, .tabs.dock a, .pills a, a.play-chip, .seg a, .side-nav a, .hero-arrow, .hero-dots button, .alert-close, .proof-close, .theme-switch { scale: none !important; translate: none !important; }
+}
