@@ -289,8 +289,9 @@ export async function createCustomGame(fd) {
 
 export async function submitScore(fd) {
   const user = await requireUser();
-  const { game, date, today } = await recordScore(user, fd, '/');
-  ok('/', date === today ? `${game.name} score saved.` : `${game.name} score saved for ${prettyDate(date)}.`);
+  const back = safeNext(fd.get('back'));
+  const { game, date, today } = await recordScore(user, fd, back);
+  ok(back, date === today ? `${game.name} score saved.` : `${game.name} score saved for ${prettyDate(date)}.`);
 }
 
 // Check and save a result for this player; on a problem, go back to `back` with the reason.

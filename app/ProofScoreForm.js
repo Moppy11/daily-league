@@ -4,7 +4,7 @@ import { submitScore } from './actions';
 
 // For games with no share text (Kabloom): the score is typed in and the game's picture goes with it as proof.
 // The picture is shrunk in the browser first, so the upload is small and quick.
-export default function ProofScoreForm({ game, name, max }) {
+export default function ProofScoreForm({ game, name, max, back = '/' }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
 
@@ -23,6 +23,7 @@ export default function ProofScoreForm({ game, name, max }) {
       const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.72));
       const fd = new FormData();
       fd.set('game', game);
+      fd.set('back', back);
       fd.set('manual', form.elements.manual.value);
       fd.set('image', blob, 'proof.jpg');
       await submitScore(fd);              // redirects back with "score saved" or the reason it wasn't

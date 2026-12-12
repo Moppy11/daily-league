@@ -7,12 +7,11 @@ import { formatScore } from '@/lib/games';
 import { addDays, prettyDate, weekStart } from '@/lib/dates';
 import { loadLeague } from '@/lib/league';
 import { standings, withPositions } from '@/lib/points';
-import { submitScore, respondInvite } from './actions';
+import { respondInvite } from './actions';
 import { Flash, Medal, Avatar, avatarColours, Bar, ordinal } from './ui';
 import ProofUpload from './ProofUpload';
-import ProofScoreForm from './ProofScoreForm';
 import ProofLink from './ProofLink';
-import PasteBox from './PasteBox';
+import ScoreForm from './ScoreForm';
 import Submit from './Submit';
 import WeeklyRecap from './WeeklyRecap';
 import LeagueCarousel from './LeagueCarousel';
@@ -160,24 +159,7 @@ export default async function Home({ searchParams }) {
               {s && (s.has_proof
                 ? <ProofLink scoreId={s.id}>📷 Screenshot attached</ProofLink>
                 : <ProofUpload scoreId={s.id} />)}
-              {!s && g.proofRequired && <ProofScoreForm game={g.id} name={g.name} max={g.max} />}
-              {!s && !g.proofRequired && (
-                <form action={submitScore} className="stack">
-                  <input type="hidden" name="game" value={g.id} />
-                  {g.parse ? (
-                    <>
-                      <PasteBox placeholder={`Paste your ${g.name} result here`} label={`${g.name} share text`} />
-                      <details>
-                        <summary>No share text? Enter it by hand</summary>
-                        <input name="manual" placeholder={manualHint(g)} aria-label={`${g.name} score`} />
-                      </details>
-                    </>
-                  ) : (
-                    <input name="manual" required placeholder={manualHint(g)} aria-label={`${g.name} score`} />
-                  )}
-                  <Submit className="btn primary small">Post score</Submit>
-                </form>
-              )}
+              {!s && <ScoreForm g={g} />}
             </div>
           );
         })}
@@ -228,13 +210,4 @@ function HowTo() {
       </p>
     </section>
   );
-}
-
-function manualHint(g) {
-  if (g.type === 'guesses') return `Guesses (1–${g.max}, or X)`;
-  if (g.type === 'time') return 'Time, e.g. 1:23';
-  if (g.type === 'factor') return 'Score, e.g. 14.1';
-  if (g.type === 'par') return 'Score to par, e.g. -3, E or +2';
-  if (g.type === 'points') return `Score (0–${g.max})`;
-  return `Score (${g.unit})`;
 }

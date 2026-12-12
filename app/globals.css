@@ -877,3 +877,17 @@ main { padding-bottom: 130px; }
 .faq details:last-of-type { border-bottom: 1px solid var(--line, rgba(127,127,127,.25)); }
 .faq summary { cursor: pointer; font-weight: 700; color: var(--text); list-style-position: inside; }
 .faq details p { margin: 8px 0 0; }
+
+/* League page: Play / Post result above each game's table, the post form opening underneath. */
+.game-board-head { flex-wrap: wrap; }
+.row-actions { display: flex; gap: 6px; }
+.post-panel { flex-basis: 100%; display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .28s cubic-bezier(.22,.8,.24,1), opacity .2s; }
+.post-panel > div { overflow: hidden; }
+.post-panel.open { grid-template-rows: 1fr; opacity: 1; }
+.post-panel.open > div { padding-top: 10px; }
+
+/* Buttons: a small lift on hover and a press-in on tap. */
+.btn { transition: transform .15s cubic-bezier(.22,.8,.24,1), box-shadow .15s, background-color .15s, color .15s; }
+.btn:hover:not([disabled]) { transform: translateY(-1px); }
+.btn:active:not([disabled]) { transform: translateY(0) scale(.96); transition-duration: .06s; }
+@media (prefers-reduced-motion: reduce) { .btn, .post-panel { transition: none; } .btn:hover:not([disabled]), .btn:active:not([disabled]) { transform: none; } }

@@ -17,6 +17,8 @@ import CopyLink from '../../CopyLink';
 import Submit from '../../Submit';
 import ProofLink from '../../ProofLink';
 import OncePopup from '../../OncePopup';
+import PostResult from '../../PostResult';
+import ScoreForm from '../../ScoreForm';
 
 export default async function LeaguePage({ params, searchParams }) {
   const { id } = await params;
@@ -369,7 +371,9 @@ export default async function LeaguePage({ params, searchParams }) {
               <section className="card game-board" key={g.id}>
                 <div className="game-board-head">
                   <h3>{g.emoji} {g.name}{weights[g.id] > 1 && <small className="muted"> ×{weights[g.id]}</small>}</h3>
-                  {date === today && !mineToday.has(g.id) && g.url && <a className="btn small" href={g.url} target="_blank" rel="noreferrer">Play ↗</a>}
+                  {date === today && !mineToday.has(g.id) && (
+                    <PostResult url={g.url} name={g.name}><ScoreForm g={g} back={base} /></PostResult>
+                  )}
                 </div>
                 {entries.length === 0 && gone.length === 0 && <p className="muted small">No results{date === today ? ' yet' : ''}.</p>}
                 <ol className="board">
