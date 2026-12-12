@@ -215,7 +215,7 @@ export default async function LeaguePage({ params, searchParams }) {
           </OncePopup>
         );
       })()}
-      {openBallotWeek(today) && (
+      {!league.is_open && openBallotWeek(today) && (
         <Link href={`${base}/vote`} className="card notice">
           <span>🗳️ <b>Vote on next week&apos;s games.</b> Open until Sunday 11:59pm. Two &quot;no&quot; votes and a game is out.</span>
           <span>→</span>
