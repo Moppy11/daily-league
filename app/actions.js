@@ -10,12 +10,19 @@ import { createSession, destroySession, requireUser, userToday, gamesByIds, canS
 import { parseManual, expectedPuzzle, puzzleDate, detectGame } from '@/lib/games';
 import { addDays, todayIn, prettyDate, weekStart } from '@/lib/dates';
 import { notify } from '@/lib/notify';
-import { joinOpenLeague, openRank } from '@/lib/open';
+import { joinOpenLeague, openRank, addToOpen, OPEN_MAX } from '@/lib/open';
 import { scheduleLeagueGames, NOT_REMOVED } from '@/lib/league';
 import { sendPush } from '@/lib/push';
 import { checkMoments } from '@/lib/moments';
 import { openBallotWeek, ballot, resolveTie, MAX_GAMES } from '@/lib/votes';
 import { formatScore } from '@/lib/games';
+import { safePath } from '@/lib/safepath';
+import { isAdminName } from '@/lib/admin';
+import { clientIp, tooMany, noteAttempt } from '@/lib/ratelimit';
+
+// Compared against when no account matches, so a wrong username takes as long as a wrong password.
+const DUMMY_HASH = '$2a$10$i1QLFdNghR5Zgncdqxak8.z.okP/e7a/iKC/KIjCaBFWIGhOeCRo2';
+const SLOW_DOWN = 'Too many tries. Wait 15 minutes and try again.';
 
 const str = (fd, k) => String(fd.get(k) ?? '').trim();
 
@@ -26,7 +33,7 @@ function ok(path, msg) {
   redirect(msg ? `${path}${path.includes('?') ? '&' : '?'}msg=${encodeURIComponent(msg)}` : path);
 }
 // Only allow redirects back into this site.
-const safeNext = (p) => (typeof p === 'string' && p.startsWith('/') && !p.startsWith('//') ? p : '/');
+const safeNext = safePath;
 
 /* ---------- landing page demo ---------- */
 
@@ -44,47 +51,57 @@ export async function previewResult(text) {
 /* ---------- accounts ---------- */
 
 export async function signup(fd) {
-  const username = str(fd, 'username').toLowerCase().replace(/^@/, '');
-  // Only a username and password are asked for; the display name starts as the username and can be changed in settings,
-  // and an email can be added there for password resets.
-  const display = str(fd, 'display_name') || username;
+  // People often type their name ("Mia Smith"): that becomes the username mia_smith, and "Mia Smith" is what
+  // friends see. Only a username and password are asked for; an email can be added in settings for resets.
+  const typed = str(fd, 'username').replace(/^@/, '').slice(0, 40);
+  const username = typed.toLowerCase().replace(/[\s.-]+/g, '_');
+  const display = str(fd, 'display_name') || (/[\sA-Z]/.test(typed) ? typed.replace(/\s+/g, ' ') : username);
   const email = str(fd, 'email').toLowerCase();
   const password = String(fd.get('password') ?? '');
   const next = safeNext(str(fd, 'next'));
   const paste = String(fd.get('paste') ?? '').slice(0, 2000).trim();
-  const back = `/signup?next=${encodeURIComponent(next)}`;
-  if (!/^[a-z0-9_]{3,20}$/.test(username)) fail(back, 'Username must be 3–20 letters, numbers or underscores.');
+  const back = `/signup?next=${encodeURIComponent(next)}&u=${encodeURIComponent(typed)}`;   // keeps what they typed
+  // A handful of new accounts an hour from one address is plenty for a family sharing wifi.
+  const ip = await clientIp();
+  if (await tooMany(`signup:${ip}`, 8, 60)) fail(back, 'Too many new accounts from here. Try again in an hour.');
+  if (username.length < 3 || username.length > 20) fail(back, 'Usernames are 3 to 20 characters long.');
+  if (!/^[a-z0-9_]+$/.test(username)) fail(back, 'Usernames can only use letters, numbers and _ (no emoji or symbols).');
+  const taken = `@${username} is taken. Try another, or log in if it's yours.`;
+  if (isAdminName(username)) fail(back, taken);
   // Email is optional: it's only used to reset a forgotten password.
   if (email && !validEmail(email)) fail(back, 'Enter a valid email address, or leave it empty.');
   if (password.length < 8) fail(back, 'Password must be at least 8 characters.');
   if (display.length > 30) fail(back, 'Display name is too long.');
-  if (await q1('select 1 from users where username = $1', [username])) fail(back, 'That username is taken.');
+  if (await q1('select 1 from users where username = $1', [username])) fail(back, taken);
   const emailTaken = 'An account already uses that email. Log in, or reset your password from the log-in page.';
   if (email && await q1('select 1 from users where lower(email) = $1', [email])) fail(back, emailTaken);
+  await noteAttempt(`signup:${ip}`);
   const hash = await bcrypt.hash(password, 10);
   const user = await q1(
     'insert into users (username, display_name, pass_hash, email) values ($1, $2, $3, $4) on conflict do nothing returning id, username, display_name',
     [username, display, hash, email || null]
   );
   // Someone else took the username or email in the moment between the checks and the insert.
-  if (!user) fail(back, (await q1('select 1 from users where username = $1', [username])) ? 'That username is taken.' : emailTaken);
+  if (!user) fail(back, (await q1('select 1 from users where username = $1', [username])) ? taken : emailTaken);
   await createSession(user.id);
   // Announcements made before they joined aren't news to them.
   await q(`insert into user_flags (user_id, key) values ($1, 'news:handicap') on conflict do nothing`, [user.id]);
   const today = await userToday();
   // Signing up from an invite link: join that league straight away, rather than landing back on the invite.
   const invite = next.match(/^\/join\/([a-z0-9]{4,40})$/i);
-  let to = next;
+  let to = next, inviteName = '';
   if (invite) {
-    const league = await q1('select id, name, owner_id from leagues where code = $1', [invite[1].toLowerCase()]);
+    const league = await q1('select id, name, owner_id from leagues where code = $1 and not is_open', [invite[1].toLowerCase()]);
     if (league) {
       await q('insert into league_members (league_id, user_id, joined_on) values ($1, $2, $3) on conflict do nothing', [league.id, user.id, today]);
       await notify([league.owner_id], { kind: 'join', link: `/leagues/${league.id}`, body: `${user.display_name} joined ${league.name}` });
       to = `/leagues/${league.id}`;
+      inviteName = league.name;
     }
   }
   // Everyone also joins the open league, so there's someone to be ranked against from the first result.
   const open = await joinOpenLeague(user.id, today);
+  const loginNote = username !== typed ? ` You log in as @${username}.` : '';
   // A result pasted on the landing page before signing up is posted now (a problem with it never loses the account).
   if (paste) {
     const found = detectGame(paste);
@@ -93,10 +110,12 @@ export async function signup(fd) {
       pf.set('game', found.game.id); pf.set('text', paste);
       const saved = await recordScore(user, pf, to);
       if (!invite && open && next === '/') to = `/leagues/${open.id}`;   // straight to where it ranks
-      ok(to, `Welcome! Your ${saved.game.name} ${formatScore(saved.game, saved.score)} is saved and ranked.`);
+      ok(to, `Welcome! Your ${saved.game.name} ${formatScore(saved.game, saved.score)} is saved and ranked.${loginNote}`);
     }
   }
-  ok(to, invite ? 'Welcome! You\'re in the league. Paste today\'s results on the home page.' : `Welcome! You\'re in ${open ? 'The Krillion Open' : 'Daily League'}: paste today\'s results below to get ranked.`);
+  ok(to, (inviteName ? `Welcome to ${inviteName}! Post today's results below: they count from today.`
+    : open ? 'Welcome! You\'re in The Krillion Open: post today\'s results below to get ranked.'
+    : 'Welcome! Pick the games you play to get started.') + loginNote);
 }
 
 export async function login(fd) {
@@ -104,9 +123,14 @@ export async function login(fd) {
   const password = String(fd.get('password') ?? '');
   const next = safeNext(str(fd, 'next'));
   // Either the username or the email address works.
+  const back = `/login?next=${encodeURIComponent(next)}`;
+  // 10 wrong passwords for one account, or 30 from one address, in 15 minutes and it waits.
+  const ip = await clientIp();
+  if (await tooMany(`login:${username}`, 10, 15) || await tooMany(`login-ip:${ip}`, 30, 15)) fail(back, SLOW_DOWN);
   const user = await q1('select id, pass_hash from users where username = $1 or lower(email) = $1', [username]);
-  if (!user || !(await bcrypt.compare(password, user.pass_hash))) {
-    fail(`/login?next=${encodeURIComponent(next)}`, 'Wrong username, email or password.');
+  if (!(await bcrypt.compare(password, user?.pass_hash ?? DUMMY_HASH)) || !user) {
+    await noteAttempt(`login:${username}`); await noteAttempt(`login-ip:${ip}`);
+    fail(back, 'Wrong username, email or password.');
   }
   await createSession(user.id);
   redirect(next);
@@ -213,14 +237,31 @@ export async function resetPassword(fd) {
   const code = str(fd, 'code').toLowerCase().replace(/\s/g, '');
   const password = String(fd.get('password') ?? '');
   if (password.length < 8) fail('/reset', 'Password must be at least 8 characters.');
+  const ip = await clientIp();
+  if (await tooMany(`reset:${username}`, 5, 15) || await tooMany(`reset-ip:${ip}`, 20, 15)) fail('/reset', SLOW_DOWN);
   const user = await q1('select id, recovery_hash from users where username = $1', [username]);
   // Same message whether the username or the code is wrong.
-  if (!user?.recovery_hash || !(await bcrypt.compare(code, user.recovery_hash))) fail('/reset', 'That username and recovery code don\'t match.');
+  if (!(await bcrypt.compare(code, user?.recovery_hash ?? DUMMY_HASH)) || !user?.recovery_hash) {
+    await noteAttempt(`reset:${username}`); await noteAttempt(`reset-ip:${ip}`);
+    fail('/reset', 'That username and recovery code don\'t match.');
+  }
   await q('update users set pass_hash = $1, recovery_hash = null where id = $2', [await bcrypt.hash(password, 10), user.id]);
   await q('delete from sessions where user_id = $1', [user.id]);
   await createSession(user.id);
   await notify([user.id], { kind: 'account', link: '/settings', body: 'Password reset. Your recovery code has been used, so create a new one.' });
   redirect('/');
+}
+
+// Which notifications reach the player's phone: the evening reminder (on unless turned off) and every
+// result posted in their leagues (off unless turned on). Kept as flags on the account.
+export async function setPushPrefs(fd) {
+  const user = await requireUser();
+  const set = async (key, on) => on
+    ? q('insert into user_flags (user_id, key) values ($1, $2) on conflict do nothing', [user.id, key])
+    : q('delete from user_flags where user_id = $1 and key = $2', [user.id, key]);
+  await set('push:no-reminder', !fd.get('reminder'));
+  await set('push:scores', !!fd.get('scores'));
+  ok('/settings', 'Notification settings saved.');
 }
 
 export async function deleteAccount(fd) {
@@ -570,8 +611,11 @@ export async function joinLeague(fd) {
   const user = await requireUser();
   // Accept either a bare code or a pasted invite link.
   const code = (str(fd, 'code').toLowerCase().match(/[0-9a-f]{10}/) ?? [''])[0];
-  const league = await q1('select id, name, owner_id from leagues where code = $1', [code]);
-  if (!league) fail('/leagues', 'No league found for that invite code.');
+  const ip = await clientIp();
+  if (await tooMany(`join:${ip}`, 20, 15)) fail('/leagues', SLOW_DOWN);
+  const league = await q1('select id, name, owner_id, is_open from leagues where code = $1', [code]);
+  if (!league) { await noteAttempt(`join:${ip}`); fail('/leagues', 'No league found for that invite code.'); }
+  if (league.is_open) await joinOpen(league, user);
   const joined = await q('insert into league_members (league_id, user_id, joined_on) values ($1, $2, $3) on conflict do nothing returning 1', [league.id, user.id, await userToday()]);
   await q('delete from league_invites where league_id = $1 and user_id = $2', [league.id, user.id]);
   if (joined.length) await notify([league.owner_id], { kind: 'join', link: `/leagues/${league.id}`, body: `${user.display_name} joined ${league.name}` });
@@ -1057,10 +1101,18 @@ async function answerDuel(fd, status) {
 
 /* ---------- public leagues ---------- */
 
+// Joining the open league from its invite link or the public list: only while it has room, and without
+// telling its admin (a busy league would bury them in "joined" alerts).
+async function joinOpen(league, user) {
+  if (!(await addToOpen(league.id, user.id, await userToday()))) fail('/leagues', `${league.name} is full (${OPEN_MAX} players). Start a league with friends instead.`);
+  redirect(`/leagues/${league.id}`);
+}
+
 export async function joinPublic(fd) {
   const user = await requireUser();
-  const league = await q1('select id, name, owner_id from leagues where id = $1 and is_public', [Number(fd.get('league'))]);
+  const league = await q1('select id, name, owner_id, is_open from leagues where id = $1 and is_public', [Number(fd.get('league'))]);
   if (!league) fail('/leagues', 'That league is not open to join.');
+  if (league.is_open) await joinOpen(league, user);
   const joined = await q('insert into league_members (league_id, user_id, joined_on) values ($1, $2, $3) on conflict do nothing returning 1', [league.id, user.id, await userToday()]);
   if (joined.length) await notify([league.owner_id], { kind: 'join', link: `/leagues/${league.id}`, body: `${user.display_name} joined ${league.name}` });
   redirect(`/leagues/${league.id}`);

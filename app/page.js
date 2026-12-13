@@ -39,7 +39,7 @@ export default async function Home({ searchParams }) {
     q('select distinct play_date from scores where user_id = $1 and play_date >= $2', [user.id, addDays(today, -400)]),
   ]);
 
-  const leagues = (await Promise.all(leagueRows.map((r) => loadLeague(r.id)))).filter(Boolean);
+  const leagues = (await Promise.all(leagueRows.map((r) => loadLeague(r.id, today, { recent: true })))).filter(Boolean);
   const ids = new Set(mine.map((r) => r.game_id));
   // Your leagues' games show too, unless you've turned them off on the Games page.
   const hidden = new Set(hiddenRows.map((r) => r.game_id));

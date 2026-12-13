@@ -38,7 +38,7 @@ export default async function Notifications() {
           </Link>
         ))}
       </div>
-      <p className="muted small">Notifications appear here in the app. They aren&apos;t sent to your phone or email.</p>
+      <p className="muted small">Want them on your phone too? Switch on notifications in <Link href="/settings">Settings</Link>.</p>
     </>
   );
 }

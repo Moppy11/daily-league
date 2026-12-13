@@ -21,7 +21,7 @@ export default function Privacy() {
         <li>Your email address is never shown to other players. It&apos;s used only for password reset links and messages about your account. The person who runs the site can see it, to help with account problems.</li>
         <li>Players in your leagues see the results you post there and your chat messages.</li>
         <li>Your stats page is visible to friends by default. You can make it public or private in your stats page settings.</li>
-        <li>Everyone joins The Krillion Open, a league with every player on the site, when they sign up. Its players see the display name and results you post in its games. You can leave it at any time from the league&apos;s page.</li>
+        <li>New players join The Krillion Open, a league of up to 100 players from across the site, when they sign up (while it has room). Its players see the display name and results you post in its games. You can leave it at any time from the league&apos;s page.</li>
       </ul>
 
       <h2>Visit counts</h2>

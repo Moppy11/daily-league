@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { q, q1 } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { deleteAccount, unblockUser, setEmail, setDisplayName, setUsername } from '../actions';
+import { deleteAccount, unblockUser, setEmail, setDisplayName, setUsername, setPushPrefs } from '../actions';
 import { Flash } from '../ui';
 import Submit from '../Submit';
 import RecoveryCode from './RecoveryCode';
@@ -15,6 +15,7 @@ export default async function Settings({ searchParams }) {
   const user = await requireUser('/settings');
   const row = await q1('select recovery_hash is not null as has_code, email from users where id = $1', [user.id]);
 
+  const flags = new Set((await q(`select key from user_flags where user_id = $1 and key like 'push:%'`, [user.id])).map((r) => r.key));
   const blocked = await q('select u.id, u.display_name, u.username from blocks b join users u on u.id = b.blocked_id where b.user_id = $1 order by u.display_name', [user.id]);
 
   return (
@@ -60,6 +61,16 @@ export default async function Settings({ searchParams }) {
 
       <h2>Notifications on this device</h2>
       <section className="card stack"><PushToggle publicKey={(await vapidKeys()).publicKey} /><SoundToggle /></section>
+      <section className="card">
+        <form action={setPushPrefs} className="stack">
+          <p className="muted">What buzzes your phone, once notifications are on. Everything still shows in Alerts.</p>
+          <label className="check"><input type="checkbox" name="reminder" defaultChecked={!flags.has('push:no-reminder')} />
+            <span>Evening reminder when you&apos;ve still got games to post (once a day)</span></label>
+          <label className="check"><input type="checkbox" name="scores" defaultChecked={flags.has('push:scores')} />
+            <span>Every time someone in your leagues posts a result</span></label>
+          <Submit className="btn small">Save</Submit>
+        </form>
+      </section>
 
       <h2>Recovery code (backup)</h2>
       <section className="card">

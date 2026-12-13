@@ -63,7 +63,7 @@ export default function Landing({ example, posted = 0 }) {
         </section>
         <section>
           <h2>No friends playing yet?</h2>
-          <p className="muted">Everyone who signs up joins <b>The Krillion Open</b>, a league with every player on the site, so you&apos;re ranked from your very first score. Start a private league with friends whenever you like.</p>
+          <p className="muted">New players join <b>The Krillion Open</b>, a league of up to 100 players from across the site, so you&apos;re ranked from your very first score. Start a private league with friends whenever you like.</p>
         </section>
       </div>
 

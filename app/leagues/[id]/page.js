@@ -59,6 +59,7 @@ export default async function LeaguePage({ params, searchParams }) {
   const byId = Object.fromEntries(members.map((m) => [m.id, m]));
   const colours = avatarColours(members);
   const base = `/leagues/${league.id}`;
+  const invite = `Join ${league.name} on Daily League: post your 🦐 Krillion and daily game scores, winner every Sunday 🏆`;
   const href = (over) => {
     const p = { view, date, ...over };
     const qs = new URLSearchParams();
@@ -91,7 +92,8 @@ export default async function LeaguePage({ params, searchParams }) {
   // From Monday 23 Nov (when the handicaps start), the first visit to each league tells the player their handicap,
   // once they've seen the announcement.
   const HANDICAP_POPUP_FROM = process.env.HANDICAP_POPUP_FROM || '2026-11-23';
-  const hcapPopup = league.handicap_on && today >= HANDICAP_POPUP_FROM
+  // Only once there's someone to be handicapped against and handicaps have been worked out (not in a new league).
+  const hcapPopup = league.handicap_on && today >= HANDICAP_POPUP_FROM && members.length >= 2 && Object.keys(formNow).length > 0
     && !!(await q1(`select 1 from user_flags where user_id = $1 and key = 'news:handicap'`, [user.id]))
     && !(await q1('select 1 from user_flags where user_id = $1 and key = $2', [user.id, `league-hcap:${league.id}`]));
   const names = (r) => (r.users.length > 3 ? `${r.users.length} players` : r.users.map((u) => u.display_name).join(' & '));
@@ -153,12 +155,19 @@ export default async function LeaguePage({ params, searchParams }) {
           <h1>{league.name}</h1>
           <p className="muted">{members.length} player{members.length === 1 ? '' : 's'} · admin {admin?.display_name}</p>
         </div>
-        <CopyLink path={`/join/${league.code}`} />
+        <CopyLink path={`/join/${league.code}`} text={invite} />
       </div>
+      {!league.is_open && members.length === 1 && (
+        <div className="card invite-card">
+          <h2>Your league is ready. Now invite your friends</h2>
+          <p className="muted">Send them the link. They sign up in 20 seconds and their results count from the day they join, so they can still catch you this week.</p>
+          <CopyLink path={`/join/${league.code}`} text={invite} label="Send the invite link" className="btn primary" />
+        </div>
+      )}
 
       {league.is_open && (
         <div className="card open-note">
-          <p><b>🌍 The open league:</b> everyone on Daily League is in it, so you&apos;re ranked against other players from your first result. No chat, no reminders.
+          <p><b>🌍 The open league:</b> up to 100 players from across Daily League, so you&apos;re ranked against other players from your first result. No chat, no reminders.
             While it fills up it also has a few practice players, who make way as real players join.</p>
           <p className="muted small">It&apos;s better with people you know: a friends&apos; league has its own chat, weekly winner and bragging rights.</p>
           <Link className="btn primary small" href="/leagues#create">Start a league with friends →</Link>
@@ -215,7 +224,7 @@ export default async function LeaguePage({ params, searchParams }) {
           </OncePopup>
         );
       })()}
-      {!league.is_open && openBallotWeek(today) && (
+      {!league.is_open && members.length >= 2 && openBallotWeek(today) && (
         <Link href={`${base}/vote`} className="card notice">
           <span>🗳️ <b>Vote on next week&apos;s games.</b> Open until Sunday 11:59pm. Two &quot;no&quot; votes and a game is out.</span>
           <span>→</span>

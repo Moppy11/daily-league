@@ -1,35 +1,39 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { q, q1 } from '@/lib/db';
-import { getUser, gamesByIds } from '@/lib/auth';
+import { q } from '@/lib/db';
+import { getUser } from '@/lib/auth';
+import { findLeague, inviteDetails, gameLine } from './invite';
 import { joinLeague } from '../../actions';
 import Submit from '../../Submit';
 
-async function findLeague(code) {
-  return q1(
-    `select l.id, l.name, u.display_name as owner,
-       (select count(*) from league_members where league_id = l.id) as players
-     from leagues l join users u on u.id = l.owner_id where l.code = $1`,
-    [code.toLowerCase()]
-  );
-}
-
-// The preview shown when the invite link is dropped into WhatsApp, iMessage or Discord.
+// The preview shown when the invite link is dropped into WhatsApp, iMessage or Discord. The picture comes from
+// opengraph-image.js next to this page. Invite pages list people's names, so they stay out of search engines.
 export async function generateMetadata({ params }) {
   const { code } = await params;
   const league = await findLeague(code);
-  if (!league) return { title: 'Invite not found' };
-  const title = `Join ${league.name}`;
-  const description = `${league.owner} invited you to their Daily League · ${league.players} player${league.players === 1 ? '' : 's'}. Post your daily game results and race your friends each week.`;
-  const images = [{ url: '/opengraph-image.jpg', width: 1200, height: 630, alt: 'Daily League' }];
-  return { title, description, openGraph: { title, description, images }, twitter: { card: 'summary_large_image', title, description, images } };
+  if (!league) return { title: 'Invite not found', robots: { index: false } };
+  const { gameInfo } = await inviteDetails(league.id);
+  const title = `Join ${league.name} on Daily League`;
+  const games = gameLine(gameInfo, 3);
+  const description = `${league.owner} invited you to ${league.name} · ${league.players} player${league.players === 1 ? '' : 's'}${games ? ` · ${games}` : ''}. Post your daily game results and race your friends each week.`;
+  return {
+    title, description, robots: { index: false, follow: false },
+    openGraph: { title, description, siteName: 'Daily League', type: 'website', url: `/join/${code}` },
+    twitter: { card: 'summary_large_image', title, description },
+  };
 }
 
 export default async function Join({ params }) {
   const { code } = await params;
   const league = await findLeague(code);
   if (!league) {
-    return <section className="card narrow"><h1>Invite not found</h1><p>This invite link isn&apos;t valid. Ask your friend for a new one.</p></section>;
+    return (
+      <section className="card narrow">
+        <h1>Invite not found</h1>
+        <p>This invite link isn&apos;t valid. Ask your friend to send it again, or start your own league.</p>
+        <div className="row"><Link className="btn primary" href="/leagues#create">Start a league</Link><Link className="btn" href="/">Go to Daily League</Link></div>
+      </section>
+    );
   }
   const user = await getUser();
   if (user) {
@@ -38,11 +42,7 @@ export default async function Join({ params }) {
   }
   const next = encodeURIComponent(`/join/${code}`);
   // Who's already in, and what they play, so the invite feels like joining people rather than a website.
-  const [people, games] = await Promise.all([
-    q(`select u.display_name from league_members m join users u on u.id = m.user_id where m.league_id = $1 order by m.joined_at limit 8`, [league.id]),
-    q(`select game_id from league_games where league_id = $1 and (removed_on is null or removed_on > current_date)`, [league.id]),
-  ]);
-  const gameInfo = Object.values(await gamesByIds(games.map((g) => g.game_id)));
+  const { people, gameInfo } = await inviteDetails(league.id);
   return (
     <section className="card narrow center-text">
       <p className="muted">You&apos;re invited to</p>

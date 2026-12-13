@@ -24,7 +24,7 @@ export default function Faq() {
     ['What’s the handicap?',
       <>If a league turns it on, each player starts the week on a score based on how they&apos;ve been doing lately, so stronger players start a few points behind. It gives everyone a chance. The league decides whether the handicap table or the real table picks the weekly winner.</>],
     ['How do I make or join a league?',
-      <>Go to <Link href="/leagues">Leagues</Link> to make one, pick up to 10 games, and send your friends the invite link. You can also join public leagues from there. Everyone starts in The Krillion Open, a league with every player on the site, which you can leave any time.</>],
+      <>Go to <Link href="/leagues">Leagues</Link> to make one, pick up to 10 games, and send your friends the invite link. You can also join public leagues from there. New players start in The Krillion Open, a league of up to 100 players from across the site, which you can leave any time.</>],
     ['Can we change a league’s games?',
       <>Yes. The admin can change them in the league&apos;s settings, or players can vote on next week&apos;s games from Friday to Sunday. Changes start the next day (vote changes start on Monday), and results from before a game was removed still count for records.</>],
     ['How do I stop a game showing on my Today page?',

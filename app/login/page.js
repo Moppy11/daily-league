@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getUser } from '@/lib/auth';
+import { safePath } from '@/lib/safepath';
 import { login } from '../actions';
 import { Flash } from '../ui';
 import Submit from '../Submit';
@@ -8,7 +9,7 @@ import Submit from '../Submit';
 export default async function Page({ searchParams }) {
   const sp = await searchParams;
   const next = typeof sp.next === 'string' ? sp.next : '/';
-  if (await getUser()) redirect(next.startsWith('/') && !next.startsWith('//') ? next : '/');
+  if (await getUser()) redirect(safePath(next));
   return (
     <section className="card narrow">
       <h1>Log in</h1>

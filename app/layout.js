@@ -32,14 +32,20 @@ export default async function RootLayout({ children }) {
   const user = await getUser();
   let alerts = 0, moments = [], votes = [], intro = false, leagues = [];
   if (user) {
-    leagues = await q(`select l.id, l.name, l.is_open from leagues l join league_members m on m.league_id = l.id where m.user_id = $1 order by l.is_open, l.id`, [user.id]);
-    moments = await unseenMoments(user.id);
+    const [today, hour] = await Promise.all([userToday(), userHour()]);
+    let seenIntro;
+    // These don't depend on each other, so they run together.
+    [leagues, moments, seenIntro, alerts] = await Promise.all([
+      q(`select l.id, l.name, l.is_open from leagues l join league_members m on m.league_id = l.id where m.user_id = $1 order by l.is_open, l.id`, [user.id]),
+      unseenMoments(user.id),
+      q1(`select 1 from user_flags where user_id = $1 and key = 'news:handicap'`, [user.id]),
+      unreadCount(user.id),
+    ]);
     // The handicap announcement: once for everyone, after any moments.
-    if (!moments.length) intro = !(await q1(`select 1 from user_flags where user_id = $1 and key = 'news:handicap'`, [user.id]));
-    if (!moments.length && !intro) votes = await votePrompts(user.id, await userToday());
-    alerts = await unreadCount(user.id);
+    if (!moments.length) intro = !seenIntro;
+    if (!moments.length && !intro) votes = await votePrompts(user.id, today);
     // From 6pm, games still to post count as one more alert.
-    if ((await userHour()) >= 18 && (await remainingToday(user.id, await userToday())).length) alerts++;
+    if (hour >= 18 && (await remainingToday(user.id, today)).length) alerts++;
   }
   return (
     <html lang="en" suppressHydrationWarning>

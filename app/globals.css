@@ -902,3 +902,10 @@ main { padding-bottom: 130px; }
   .post-panel.open > div { animation: none; }
   .btn, .fab, .tabs.dock a, .pills a, a.play-chip, .seg a, .side-nav a, .hero-arrow, .hero-dots button, .alert-close, .proof-close, .theme-switch { scale: none !important; translate: none !important; }
 }
+
+/* A new league's first job: getting friends in. */
+.invite-card { display: grid; gap: 8px; justify-items: start; }
+.invite-card h2 { margin: 0; }
+.invite-card p { margin: 0; }
+/* Checkboxes keep their size next to long labels (the general input padding was squashing them). */
+.check input[type="checkbox"] { flex: none; width: 20px; height: 20px; padding: 0; margin: 0; accent-color: var(--accent); }
