@@ -16,6 +16,7 @@ import { Flash, Medal, Avatar, avatarColours } from '../../ui';
 import CopyLink from '../../CopyLink';
 import Submit from '../../Submit';
 import ProofLink from '../../ProofLink';
+import ProofUpload from '../../ProofUpload';
 import OncePopup from '../../OncePopup';
 import PostResult from '../../PostResult';
 import ScoreForm from '../../ScoreForm';
@@ -383,6 +384,11 @@ export default async function LeaguePage({ params, searchParams }) {
                   {date === today && !mineToday.has(g.id) && (
                     <PostResult url={g.url} name={g.name}><ScoreForm g={g} back={base} /></PostResult>
                   )}
+                  {/* Posted today without a screenshot: add one here, as on the Today page. */}
+                  {(() => {
+                    const mine = date === today && entries.find((e) => e.user_id === user.id);
+                    return mine && !proofs.has(mine.id) ? <ProofUpload scoreId={mine.id} /> : null;
+                  })()}
                 </div>
                 {entries.length === 0 && gone.length === 0 && <p className="muted small">No results{date === today ? ' yet' : ''}.</p>}
                 <ol className="board">
