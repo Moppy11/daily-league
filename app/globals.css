@@ -910,3 +910,7 @@ main { padding-bottom: 130px; }
 /* Checkboxes keep their size next to long labels (the general input padding was squashing them). */
 .check input[type="checkbox"] { flex: none; width: 20px; height: 20px; padding: 0; margin: 0; accent-color: var(--accent); }
 .push-move .row { gap: 4px; flex-wrap: nowrap; }
+/* A button waiting for its second tap (see Submit's confirm). */
+.btn.armed { background: var(--err); border-color: var(--err); color: #fff; animation: arm-pulse 1s ease-in-out infinite; }
+@keyframes arm-pulse { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--err) 30%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .btn.armed { animation: none; } }

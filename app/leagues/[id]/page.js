@@ -437,8 +437,8 @@ export default async function LeaguePage({ params, searchParams }) {
                                   <button type="submit" disabled hidden aria-hidden="true" tabIndex={-1} />
                                   <input name="reason" maxLength={140} placeholder="Reason (optional, everyone sees it)" aria-label="Reason" />
                                   <div className="row">
-                                    {!s.last && <Submit className="btn small" formAction={lastScore}>⬇️ Rank last</Submit>}
-                                    <Submit className="btn small danger">Remove from league</Submit>
+                                    {!s.last && <Submit className="btn small" formAction={lastScore} confirm={`Tap again: rank ${byId[s.user_id].display_name} last`}>⬇️ Rank last</Submit>}
+                                    <Submit className="btn small danger" confirm={`Tap again: remove ${byId[s.user_id].display_name}'s result`}>Remove from league</Submit>
                                   </div>
                                   <p className="muted small"><b>Rank last</b>: the result stays, but below everyone else in {g.name} that day, so {byId[s.user_id].display_name} only gets last place&apos;s points. <b>Remove</b>: it stops counting at all. Either way they and the league are told.</p>
                                 </form>
@@ -465,7 +465,7 @@ export default async function LeaguePage({ params, searchParams }) {
                                 <input type="hidden" name="league" value={league.id} />
                                 <input type="hidden" name="score" value={r.id} />
                                 <input type="hidden" name="back" value={href({})} />
-                                <Submit className="btn small">↩️ Put it back</Submit>
+                                <Submit className="btn small" confirm={`Tap again: put ${byId[r.user_id].display_name}'s result back`}>↩️ Put it back</Submit>
                                 <span className="muted small grow">Undoes the removal and any penalty that came with it.</span>
                               </form>
                             )}
@@ -655,8 +655,8 @@ export default async function LeaguePage({ params, searchParams }) {
               <input type="hidden" name="league" value={league.id} />
               <input type="hidden" name="member" value={m.id} />
               <span className="grow">{m.display_name} <small className="muted">@{m.username}</small></span>
-              <Submit className="btn small" name="do" value="admin">Make admin</Submit>
-              <Submit className="btn small danger" name="do" value="remove" aria-label={`Remove ${m.display_name} from the league`}>Remove</Submit>
+              <Submit className="btn small" name="do" value="admin" confirm={`Tap again: make ${m.display_name} admin`}>Make admin</Submit>
+              <Submit className="btn small danger" name="do" value="remove" aria-label={`Remove ${m.display_name} from the league`} confirm={`Tap again: remove ${m.display_name}`}>Remove</Submit>
             </form>
           ))}
         </details>
