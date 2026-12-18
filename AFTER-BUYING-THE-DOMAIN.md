@@ -1,12 +1,13 @@
 # After buying the domain
 
-A checklist for when Daily League gets its own address (planned: `dailyleague.app`, $9.99/year on
-Vercel, available as of 13 Nov 2026). Until then everything works on `daily-league-alpha.vercel.app`,
-except that password reset emails aren't sent (recovery codes still work).
+A checklist for Daily League's own address, `dailyleague.app` (bought on Vercel, Dec 2026, auto-renew on).
 
-Claude can do steps 1, 2, 4 (records), 5 and 7 through the Vercel connection; steps 3 and 6 need you.
+**Status (18 Dec 2026):** steps 1 and 2 are done and the site is live at https://dailyleague.app. The login carry-over
+was checked on a real phone. Still to do: password reset emails (steps 3–6). Until then, recovery codes still work.
 
-## 1. Buy and connect the domain
+Claude can do steps 4 (records), 5 and 7 through the Vercel connection; steps 3 and 6 need you.
+
+## 1. Buy and connect the domain ✅ Done
 - Vercel → project `daily-league` → Settings → Domains → buy `dailyleague.app`.
   Vercel needs the registrant's name, email, phone and postal address. Auto-renew is on by default.
 - Add `dailyleague.app` (and `www.dailyleague.app` redirecting to it) to the project.
@@ -15,8 +16,9 @@ Claude can do steps 1, 2, 4 (records), 5 and 7 through the Vercel connection; st
   bookmark, the home-screen app, an old link) is sent to the same page on `dailyleague.app`, **still logged in**.
   Score posts from a tab left open on the old address still go through, and the move happens on their next page.
 - Links in emails and push notifications use Vercel's production domain automatically.
+- Done: `www.dailyleague.app` forwards to `dailyleague.app`; `CANONICAL_HOST` and `APP_URL` are set in Production.
 
-## 2. Tell friends
+## 2. Tell friends ✅ Done
 - Nobody needs to log in again. Installed home-screen apps keep working (they open the old address and get moved),
   but it's tidier to remove and re-add them from the new address.
 - Push notifications are tied to the address by the browser, so they can't carry over. People who had them on see a
@@ -35,10 +37,9 @@ Claude can do steps 1, 2, 4 (records), 5 and 7 through the Vercel connection; st
 |---|---|---|
 | `RESEND_API_KEY` | API key from Resend → API Keys | **You** (it's a secret: don't paste it into chat) |
 | `EMAIL_FROM` | `Daily League <hello@dailyleague.app>` | Claude or you |
-| `CONTACT_EMAIL` | an address of yours for the privacy page (optional) | Claude or you |
-| `APP_URL` | `https://dailyleague.app` (optional; Vercel's production domain is used if unset) | Claude or you |
+| `APP_URL` | `https://dailyleague.app` | ✅ Already set |
 
-Already set: `DATABASE_URL`, `ADMIN_USERNAMES=moppy11`.
+Already set: `DATABASE_URL`, `ADMIN_USERNAMES=moppy11`, `CONTACT_EMAIL`, `CRON_SECRET`, `CANONICAL_HOST=dailyleague.app`, `APP_URL`.
 
 ## 6. Check it works (you)
 - Redeploy (Deployments → latest → Redeploy) so the new variables are picked up.
@@ -51,6 +52,5 @@ Already set: `DATABASE_URL`, `ADMIN_USERNAMES=moppy11`.
   goes to the App Store with Google sign-in, Apple also requires "Sign in with Apple".
 - Link previews already work and switch to the new address automatically; after the move, re-share an
   invite link in a chat to check the preview.
-- Privacy page: add `CONTACT_EMAIL` so people can reach you.
 - If you later go for the App Store: Apple needs a support URL and privacy policy URL on the
   domain (`/privacy` already exists).
