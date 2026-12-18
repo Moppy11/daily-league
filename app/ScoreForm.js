@@ -33,5 +33,6 @@ function manualHint(g) {
   if (g.type === 'factor') return 'Score, e.g. 14.1';
   if (g.type === 'par') return 'Score to par, e.g. -3, E or +2';
   if (g.type === 'points') return `Score (0–${g.max})`;
+  if (g.type === 'stars') return `Stars (0–${g.max}, or X)`;
   return `Score (${g.unit})`;
 }
