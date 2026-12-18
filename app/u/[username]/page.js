@@ -228,18 +228,18 @@ export default async function Profile({ params, searchParams }) {
           <div className="card" key={s.game.id}>
             <div className="game-head">
               <span className="emoji">{s.game.emoji}</span><b>{s.game.name}</b>
-              <span className="muted small">{s.game.higherBetter ? 'higher is better' : 'lower is better'}</span>
+              <span className="muted small">{s.game.mixed ? 'a new event each day' : s.game.higherBetter ? 'higher is better' : 'lower is better'}</span>
             </div>
             <div className="stats tight">
-              <div><b>{formatAvg(s.game, s.avg)}</b><small>average</small></div>
-              <div><b>{s.game.type === 'guesses' || s.game.type === 'time' ? formatScore(s.game, s.best) : formatAvg(s.game, s.best)}</b><small>best</small></div>
+              {!s.game.mixed && <div><b>{formatAvg(s.game, s.avg)}</b><small>average</small></div>}
+              {!s.game.mixed && <div><b>{s.game.type === 'guesses' || s.game.type === 'time' ? formatScore(s.game, s.best) : formatAvg(s.game, s.best)}</b><small>best</small></div>}
               <div><b>{s.played}</b><small>played</small></div>
-              <div><b>{formatAvg(s.game, s.last7.reduce((a, b) => a + b, 0) / s.last7.length)}</b><small>last 7 avg</small></div>
+              {!s.game.mixed && <div><b>{formatAvg(s.game, s.last7.reduce((a, b) => a + b, 0) / s.last7.length)}</b><small>last 7 avg</small></div>}
               <div><b>{s.current}</b><small>streak</small></div>
               <div><b>{s.longest}</b><small>best streak</small></div>
               {s.solved !== null && <div><b>{Math.round((s.solved / s.played) * 100)}%</b><small>solved</small></div>}
             </div>
-            <Spark values={s.recent} higherBetter={s.game.higherBetter} />
+            {!s.game.mixed && <Spark values={s.recent} higherBetter={s.game.higherBetter} />}
           </div>
         ))}
       </div>

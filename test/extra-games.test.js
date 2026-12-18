@@ -83,3 +83,28 @@ test('Waffle stars: display and manual entry', () => {
   assert.equal(parseManual(w, '4'), 4);
   assert.equal(parseManual(w, '6'), null);
 });
+
+test('Athleticle: each event ranks its own way, and shows as the game shows it', () => {
+  const g = builtin('athleticle');
+  const s = (line, no = 17) => g.parse(`Athleticle #${no}\n${line}\nhttps://athleticle.com`)?.score ?? null;
+  const today = s('Archery 🥇 28 pts · 20.8 cm from center');
+  assert.equal(g.parse('Athleticle #17\nArchery 🥇 28 pts · 20.8 cm from center\nhttps://athleticle.com').puzzleNo, 17);
+  assert.equal(formatScore(g, today), 'Archery: 28 pts · 20.8 cm');
+  assert.equal(detectGame('Athleticle #17\nArchery 🥇 28 pts · 20.8 cm from center').game.id, 'athleticle');
+  // Archery: points, then closer to the center.
+  const archery = ['Archery 28 pts · 3.1 cm from center', 'Archery 🥇 28 pts · 20.8 cm from center', 'Archery 28 pts', 'Archery 🥈 27 pts · 1.0 cm from center', 'Archery No score'].map((l) => s(l));
+  assert.deepEqual([...archery].sort((a, b) => b - a), archery);
+  // 100m and slalom: faster wins; javelin and high jump: further wins; a foul or false start is last.
+  const sprint = ['100m 🥇 10.52s', '100m 10.521s', '100m 11.04s', '100m False start'].map((l) => s(l));
+  assert.deepEqual([...sprint].sort((a, b) => b - a), sprint);
+  const jav = ['Javelin 🌍 82.47m', 'Javelin 64.10m', 'Javelin Foul'].map((l) => s(l));
+  assert.deepEqual([...jav].sort((a, b) => b - a), jav);
+  assert.ok(s('Slalom Skiing 48.31s') > s('Slalom Skiing 52.00s'));
+  assert.ok(s('High Jump 2.15m') > s('High Jump 1.90m'));
+  assert.equal(formatScore(g, s('100m 10.52s')), '100m: 10.52s');
+  assert.equal(formatScore(g, s('Javelin Foul')), 'Javelin: Foul');
+  // Wrong unit, an event we don't know yet, or a broken result line: refused.
+  for (const bad of ['100m 10.52m', 'Shot Put 18.20m', 'Archery 28', 'Javelin 82m']) assert.equal(s(bad), null, bad);
+  // Paste only: there is no hand-entered Athleticle result.
+  assert.equal(parseManual(g, '28'), null);
+});

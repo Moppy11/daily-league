@@ -14,10 +14,10 @@ export default function ScoreForm({ g, back = '/' }) {
       {g.parse ? (
         <>
           <PasteBox placeholder={`Paste your ${g.name} result here`} label={`${g.name} share text`} />
-          <details>
+          {!g.pasteOnly && <details>
             <summary>No share text? Enter it by hand</summary>
             <input name="manual" placeholder={manualHint(g)} aria-label={`${g.name} score`} />
-          </details>
+          </details>}
         </>
       ) : (
         <input name="manual" required placeholder={manualHint(g)} aria-label={`${g.name} score`} />
