@@ -16,6 +16,10 @@ import Submit from './Submit';
 import WeeklyRecap from './WeeklyRecap';
 import LeagueCarousel from './LeagueCarousel';
 import { weekRecap } from '@/lib/records';
+import { headers } from 'next/headers';
+import { vapidKeys } from '@/lib/push';
+import PushMove from './PushMove';
+import { canonicalHost } from '@/lib/hosts';
 
 export default async function Home({ searchParams }) {
   const sp = await searchParams;
@@ -29,7 +33,8 @@ export default async function Home({ searchParams }) {
   }
 
   const today = await userToday();
-  const [mine, hiddenRows, leagueRows, invites, requests, dates] = await Promise.all([
+  const host = ((await headers()).get('host') || '').toLowerCase();
+  const [mine, hiddenRows, leagueRows, invites, requests, dates, pushRows] = await Promise.all([
     q('select game_id from user_games where user_id = $1', [user.id]),
     q('select game_id from hidden_games where user_id = $1', [user.id]),
     q(`select l.id from leagues l join league_members m on m.league_id = l.id where m.user_id = $1 order by l.id`, [user.id]),
@@ -37,7 +42,10 @@ export default async function Home({ searchParams }) {
        join leagues l on l.id = i.league_id join users u on u.id = i.invited_by where i.user_id = $1`, [user.id]),
     q(`select count(*) as n from friendships where friend_id = $1 and status = 'pending'`, [user.id]),
     q('select distinct play_date from scores where user_id = $1 and play_date >= $2', [user.id, addDays(today, -400)]),
+    // Notifications switched on at an old address but not this one (after the site moves).
+    q(`select bool_or(host is distinct from $2) as old, bool_or(host = $2) as here from push_subs where user_id = $1`, [user.id, host]),
   ]);
+  const pushMoved = !!process.env.CANONICAL_HOST && host === canonicalHost() && pushRows[0]?.old && !pushRows[0]?.here;
 
   const leagues = (await Promise.all(leagueRows.map((r) => loadLeague(r.id, today, { recent: true })))).filter(Boolean);
   const ids = new Set(mine.map((r) => r.game_id));
@@ -111,6 +119,7 @@ export default async function Home({ searchParams }) {
         ))}
       </div>
       <Flash sp={sp} />
+      {pushMoved && <PushMove publicKey={(await vapidKeys()).publicKey} />}
       {cards.length > 0 && <LeagueCarousel cards={cards} />}
       {recaps.map(({ l, recap }) => <WeeklyRecap key={l.league.id} recap={recap} league={l.league} me={user.id} dismiss showLink />)}
 

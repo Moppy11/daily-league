@@ -10,14 +10,17 @@ Claude can do steps 1, 2, 4 (records), 5 and 7 through the Vercel connection; st
 - Vercel → project `daily-league` → Settings → Domains → buy `dailyleague.app`.
   Vercel needs the registrant's name, email, phone and postal address. Auto-renew is on by default.
 - Add `dailyleague.app` (and `www.dailyleague.app` redirecting to it) to the project.
-- Nothing in the code needs changing: links in emails and push notifications use Vercel's
-  production domain automatically.
+- Set the environment variable `CANONICAL_HOST` = `dailyleague.app` (Production) and redeploy. This switches on
+  the move: anyone who opens `dailyleague.vercel.app` or `daily-league-alpha.vercel.app` (an open tab, a
+  bookmark, the home-screen app, an old link) is sent to the same page on `dailyleague.app`, **still logged in**.
+  Score posts from a tab left open on the old address still go through, and the move happens on their next page.
+- Links in emails and push notifications use Vercel's production domain automatically.
 
 ## 2. Tell friends
-- The old `daily-league-alpha.vercel.app` address keeps working, but logins are per address,
-  so people will need to log in once on the new one. Installed home-screen apps should be
-  removed and re-added from the new address.
-- Push notifications have to be switched on again on each device (Settings → Notifications).
+- Nobody needs to log in again. Installed home-screen apps keep working (they open the old address and get moved),
+  but it's tidier to remove and re-add them from the new address.
+- Push notifications are tied to the address by the browser, so they can't carry over. People who had them on see a
+  one-time "Tap to switch your reminders back on" card on Today after the move.
 
 ## 3. Create a Resend account (you)
 - Sign up at resend.com (free tier: about 3,000 emails a month).

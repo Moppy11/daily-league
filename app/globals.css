@@ -909,3 +909,4 @@ main { padding-bottom: 130px; }
 .invite-card p { margin: 0; }
 /* Checkboxes keep their size next to long labels (the general input padding was squashing them). */
 .check input[type="checkbox"] { flex: none; width: 20px; height: 20px; padding: 0; margin: 0; accent-color: var(--accent); }
+.push-move .row { gap: 4px; flex-wrap: nowrap; }

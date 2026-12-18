@@ -3,6 +3,7 @@
 import bcrypt from 'bcryptjs';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
+import { headers } from 'next/headers';
 import { randomBytes, createHash } from 'node:crypto';
 import { emailEnabled, validEmail, sendEmail, siteUrl, escapeHtml } from '@/lib/email';
 import { q, q1 } from '@/lib/db';
@@ -969,9 +970,9 @@ export async function savePushSub(sub) {
   const endpoint = String(sub?.endpoint ?? ''), p256dh = String(sub?.keys?.p256dh ?? ''), auth = String(sub?.keys?.auth ?? '');
   if (!/^https:\/\//.test(endpoint) || endpoint.length > 1000 || !p256dh || !auth || p256dh.length > 200 || auth.length > 100) return false;
   await q(
-    `insert into push_subs (endpoint, user_id, p256dh, auth) values ($1, $2, $3, $4)
-     on conflict (endpoint) do update set user_id = $2, p256dh = $3, auth = $4`,
-    [endpoint, user.id, p256dh, auth]
+    `insert into push_subs (endpoint, user_id, p256dh, auth, host) values ($1, $2, $3, $4, $5)
+     on conflict (endpoint) do update set user_id = $2, p256dh = $3, auth = $4, host = $5`,
+    [endpoint, user.id, p256dh, auth, ((await headers()).get('host') || '').toLowerCase().slice(0, 200) || null]
   );
   return true;
 }
