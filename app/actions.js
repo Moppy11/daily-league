@@ -46,7 +46,8 @@ export async function previewResult(text) {
   const expected = expectedPuzzle(game, await userToday());
   const isToday = puzzleNo === null || expected === null ? null : Math.abs(puzzleNo - expected) <= 1;
   const rank = isToday === false ? null : await openRank(game.id, score, game.higherBetter, puzzleDate(game, puzzleNo) ?? await userToday()).catch(() => null);
-  return { ok: true, name: game.name, emoji: game.emoji, score: formatScore(game, score), higherBetter: game.higherBetter, isToday, rank };
+  if (rank) rank.near = rank.near.map((r) => ({ ...r, score: formatScore(game, r.score) }));
+  return { ok: true, id: game.id, name: game.name, emoji: game.emoji, score: formatScore(game, score), puzzleNo, higherBetter: game.higherBetter, isToday, rank };
 }
 
 /* ---------- accounts ---------- */

@@ -914,3 +914,64 @@ main { padding-bottom: 130px; }
 .btn.armed { background: var(--err); border-color: var(--err); color: #fff; animation: arm-pulse 1s ease-in-out infinite; }
 @keyframes arm-pulse { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--err) 30%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .btn.armed { animation: none; } }
+
+/* ---- Logged-out front page, built for TikTok visitors: paste first (app/Landing.js, app/TryPaste.js) ---- */
+body:has(.try2-sticky) { padding-bottom: 96px; }   /* room for the save bar below the footer */
+.tt-hero { padding: 6px 0 4px; }
+.tt-hero h1 { font-size: 2.1rem; line-height: 1.04; letter-spacing: -.035em; margin: 0 0 8px; }
+.tt-hero .kchip { font-size: .85em; padding: 0 12px; white-space: nowrap; }
+.tt-sub { color: var(--muted); margin: 0 0 12px; font-size: 1rem; line-height: 1.4; }
+.tt-fine { color: var(--muted); font-size: .85rem; margin: 10px 0 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tt-fine a { color: var(--accent); }
+.tt-fine .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 20%, transparent); }
+.try2 textarea { width: 100%; font-size: 16px; min-height: 118px; border-radius: 16px; border: 2px solid var(--accent); background: var(--card); padding: 12px 14px; resize: vertical; }
+.try2.has-res textarea { min-height: 0; height: 64px; }
+.try2-card { scroll-margin-top: 12px; }
+.try2-actions { display: flex; align-items: center; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+.try2-actions .btn { padding: 12px 20px; font-size: 1rem; }
+.try2-card { margin-top: 12px; padding: 16px; border-radius: 20px; background: var(--card); box-shadow: 0 16px 40px rgba(25,28,31,.14); border: 1px solid var(--line); }
+.try2-game { margin: 0 0 6px; color: var(--muted); font-weight: 600; }
+.try2-game b { color: var(--text); }
+.try2-rank { margin: 0; font: 800 1.9rem/1.1 var(--display); letter-spacing: -.03em; }
+.try2-rank b { color: var(--accent); }
+.try2-pct { margin: 4px 0 10px; color: var(--ok); font-weight: 700; }
+.try2-note { margin: 6px 0 12px; }
+.try2-note.bad { color: var(--err); font-size: .92rem; }
+.try2-near { list-style: none; margin: 0 0 14px; padding: 0; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); }
+.try2-near li { display: flex; align-items: center; gap: 10px; padding: 9px 12px; font-variant-numeric: tabular-nums; }
+.try2-near li + li { border-top: 1px solid var(--line); }
+.try2-near .pos { width: 2.2em; color: var(--muted); font-weight: 700; }
+.try2-near .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.try2-near li.you { background: var(--soft); font-weight: 800; }
+.try2-near li.you .pos { color: var(--accent); }
+.try2-cta { display: block; width: 100%; text-align: center; }
+.try2-fine { margin: 8px 0 0; text-align: center; color: var(--muted); font-size: .82rem; }
+.try2-sticky { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 50; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 10px 10px 16px; border-radius: 18px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 18px 44px rgba(0,0,0,.25); max-width: 560px; margin: 0 auto; }
+.try2-sticky .btn { white-space: nowrap; }
+.tt-block { margin-top: 40px; }
+.tt-block h2 { margin: 0 0 6px; font-size: 1.6rem; }
+.tt-block .btn.big { margin-top: 14px; }
+.tt-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 14px; }
+.tt-tiles div { background: var(--card); border: 1px dashed var(--line); border-radius: 14px; padding: 10px 6px; text-align: center; opacity: .75; }
+.tt-tiles b { display: block; font: 800 1.15rem var(--display); }
+.tt-tiles small { color: var(--muted); font-size: .72rem; }
+.tt-league { display: grid; gap: 10px; }
+.tt-league .stack3 { height: 300px; }
+.tt-chips { display: flex; gap: 6px; overflow-x: auto; padding: 4px 2px 8px; margin: 12px 0 0; scrollbar-width: none; }
+.tt-chips::-webkit-scrollbar { display: none; }
+.tt-chips .play-chip.k { background: #0f2a44; color: #fff; }
+.tt-all, .tt-how { margin-top: 10px; }
+.tt-all summary, .tt-how summary { cursor: pointer; color: var(--accent); font-weight: 700; padding: 6px 0; }
+.tt-all .game-pills { margin-top: 8px; }
+.tt-how { margin-top: 36px; }
+.tt-how ul { color: var(--muted); padding-left: 20px; line-height: 1.5; }
+.tt-end { margin-top: 28px; text-align: center; }
+@media (min-width: 760px) {
+  .tt-hero { max-width: 620px; margin: 0 auto; text-align: center; padding-top: 30px; }
+  .tt-hero h1 { font-size: 3.2rem; }
+  .tt-hero .try2-actions, .tt-hero .tt-fine { justify-content: center; }
+  .tt-hero .try2-card { text-align: left; }
+  .tt-league { grid-template-columns: 1fr 1fr; align-items: center; gap: 40px; }
+  .tt-chips { flex-wrap: wrap; overflow: visible; }
+}
