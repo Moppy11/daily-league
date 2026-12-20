@@ -108,3 +108,19 @@ test('Athleticle: each event ranks its own way, and shows as the game shows it',
   // Paste only: there is no hand-entered Athleticle result.
   assert.equal(parseManual(g, '28'), null);
 });
+
+test('Athleticle High Jump: height, then the take-off angle nearest 45° breaks a tie', () => {
+  const g = builtin('athleticle');
+  const s = (line) => g.parse(`Athleticle #19\n${line}\nhttps://athleticle.com`)?.score ?? null;
+  // The share that was refused on 2026-12-20, once Athleticle added the angle.
+  assert.equal(g.parse('Athleticle #19\nHigh Jump 🥈 2.28m · 45.22°\nhttps://athleticle.com').puzzleNo, 19);
+  assert.equal(formatScore(g, s('High Jump 🥈 2.28m · 45.22°')), 'High Jump: 2.28m · 0.22° off 45°');
+  const order = ['High Jump 2.31m · 39.00°', 'High Jump 2.28m · 44.90°', 'High Jump 🥈 2.28m · 45.22°', 'High Jump 2.28m · 47.10°',
+    'High Jump 2.28m', 'High Jump 2.15m · 45.00°', 'High Jump No height'].map(s);
+  assert.ok(order.every((x) => x !== null));
+  assert.deepEqual([...order].sort((a, b) => b - a), order);
+  assert.equal(s('High Jump 2.28m · 45.22 cm'), null);
+  // A tiebreak added later to another event doesn't stop the result posting; the result itself still ranks.
+  assert.ok(s('Javelin 82.47m · 38.5°') > s('Javelin 64.10m'));
+  assert.equal(s('100m 10.52s · 0.143 s reaction'), s('100m 10.52s'));
+});
