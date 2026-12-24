@@ -7,6 +7,8 @@ import Submit from '../Submit';
 import RecoveryCode from './RecoveryCode';
 import PushToggle from './PushToggle';
 import SoundToggle from './SoundToggle';
+import ThemeToggle from '../ThemeToggle';
+import LogoutButton from '../LogoutButton';
 import { isSiteAdmin } from '@/lib/admin';
 import { vapidKeys } from '@/lib/push';
 
@@ -24,6 +26,11 @@ export default async function Settings({ searchParams }) {
       <p className="muted">Signed in as <b>@{user.username}</b></p>
       {isSiteAdmin(user) && <Link href="/admin" className="card list-row"><span className="emoji">📊</span><span className="grow"><b>Admin dashboard</b><small className="muted">Accounts, sign-ups and activity. Only you can see it.</small></span><span>→</span></Link>}
       <Flash sp={sp} />
+      {/* Phones keep the top bar clear, so the theme switch and Log out live here (computers have them in the sidebar too). */}
+      <section className="card row settings-quick">
+        <span className="grow">Dark mode</span><ThemeToggle />
+        <LogoutButton className="btn small" />
+      </section>
 
       <h2>Your name</h2>
       <section className="card">

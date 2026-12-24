@@ -2,7 +2,6 @@ import './globals.css';
 import Link from 'next/link';
 import { getUser, userToday, userHour } from '@/lib/auth';
 import { unreadCount, remainingToday } from '@/lib/notify';
-import LogoutButton from './LogoutButton';
 import ThemeToggle from './ThemeToggle';
 import TzSync from './TzSync';
 import { siteOrigin } from '@/lib/site';
@@ -26,7 +25,7 @@ export const metadata = {
   twitter: { card: 'summary_large_image', title: 'Daily League', description: DESCRIPTION },
   appleWebApp: { capable: true, title: 'Daily League', statusBarStyle: 'default' },
 };
-export const viewport = { width: 'device-width', initialScale: 1, themeColor: '#f5f4f9' };
+export const viewport = { width: 'device-width', initialScale: 1, themeColor: [{ media: '(prefers-color-scheme: light)', color: '#f5f4f9' }, { media: '(prefers-color-scheme: dark)', color: '#0e0f12' }] };
 
 export default async function RootLayout({ children }) {
   const user = await getUser();
@@ -70,14 +69,13 @@ export default async function RootLayout({ children }) {
         <header className={'top' + (user ? ' signed-in' : '')}>
           <Link href="/" className="brand"><img src="/logo.png" alt="" width="26" height="26" /> <span className="brand-text">Daily League</span></Link>
           {user && <Nav username={user.username} name={user.display_name} alerts={alerts} leagues={leagues} />}
-          <ThemeToggle />
+          {!user && <ThemeToggle />}
           {user && <Link href="/settings" className="link" aria-label="Settings" title="Settings">⚙️</Link>}
-          {user && <LogoutButton />}
           {!user && <Link href="/login" className="btn small">Log in</Link>}
         </header>
         <main className={user ? 'signed-in' : ''}>{children}</main>
         <footer className={'foot' + (user ? ' with-nav signed-in' : '')}>
-          <span>Daily League</span> · <Link href="/faq">FAQ</Link> · <Link href="/privacy">Privacy</Link> · <Link href="/#games">Supported games</Link>
+          <span>Daily League</span> · <Link href="/faq">FAQ</Link> · <Link href="/privacy">Privacy</Link> · <Link href={user ? "/games" : "/#games"}>Supported games</Link>
           {process.env.CONTACT_EMAIL && <> · <a href={`mailto:${process.env.CONTACT_EMAIL}`}>Contact</a></>}
           {!user && <> · <Link href="/signup">Sign up</Link></>}
         </footer>

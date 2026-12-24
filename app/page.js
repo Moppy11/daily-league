@@ -53,7 +53,7 @@ export default async function Home({ searchParams }) {
   // Your leagues' games show too, unless you've turned them off on the Games page.
   const hidden = new Set(hiddenRows.map((r) => r.game_id));
   for (const l of leagues) for (const id of Object.keys(l.liveGames)) if (!hidden.has(id)) ids.add(id);
-  const games = Object.values(await gamesByIds([...ids])).sort((a, b) => a.name.localeCompare(b.name));
+  const games = Object.values(await gamesByIds([...ids])).sort((a, b) => (b.id === 'krillion') - (a.id === 'krillion') || a.name.localeCompare(b.name));   // Krillion first, then A–Z
   const todays = await q(
     `select s.id, s.game_id, s.score, s.manual, exists (select 1 from proofs p where p.score_id = s.id) as has_proof
      from scores s where s.user_id = $1 and s.play_date = $2`,
@@ -109,7 +109,7 @@ export default async function Home({ searchParams }) {
               : remaining === 0 ? 'All done for today.' : `${remaining} of ${games.length} still to post.`}
           </p>
         </div>
-        <div className="streak" title="Days in a row with a result posted">🔥 {streak}<small>day streak</small></div>
+        <div className="streak" title="Days in a row with a result posted"><span aria-hidden="true">🔥</span> {streak > 0 ? <>{streak}<small>day streak</small></> : <small>Start a streak</small>}</div>
       </div>
       <div className="week-strip" aria-label="This week">
         {weekDays.map((d, i) => (
@@ -147,7 +147,12 @@ export default async function Home({ searchParams }) {
       <div className="cols today">
       <div>
       <h2>Today&apos;s games</h2>
-      {games.length > 0 && <div className="today-progress"><Bar pct={((games.length - remaining) / games.length) * 100} tone="grad" /></div>}
+      {games.length > 0 && (
+        <div className="today-progress" role="progressbar" aria-label="Today's games posted" aria-valuemin={0} aria-valuemax={games.length} aria-valuenow={games.length - remaining}>
+          <Bar pct={((games.length - remaining) / games.length) * 100} tone="grad" />
+          <small className="muted" aria-hidden="true">{games.length - remaining} of {games.length} posted</small>
+        </div>
+      )}
       {games.length > 0 && <p className="muted small quick"><Link href="/share">Quick paste: drop in any result and we&apos;ll work out the game →</Link></p>}
       {games.length === 0 && (
         <div className="card empty">
@@ -178,7 +183,7 @@ export default async function Home({ searchParams }) {
 
       </div>
       <div>
-      <HowTo />
+      {played.size < 4 && <HowTo />}{/* only until the first few days of posting */}
       <h2>Your leagues</h2>
       {leagues.length === 0 && (
         <div className="card empty">

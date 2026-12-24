@@ -5,6 +5,7 @@ import { GAMES } from '@/lib/games';
 import { createLeague, joinLeague, joinPublic } from '../actions';
 import { globalTableOn } from '@/lib/features';
 import Flash from '../Flash';
+import { Avatar } from '../ui';
 import Submit from '../Submit';
 
 export default async function Leagues({ searchParams }) {
@@ -46,7 +47,7 @@ export default async function Leagues({ searchParams }) {
       <div className="list">
         {leagues.map((l) => (
           <Link href={`/leagues/${l.id}`} className="card list-row" key={l.id}>
-            <span className="emoji">🏆</span>
+            <Avatar name={l.name} size={36} />
             <span className="grow"><b>{l.name}</b><small className="muted">{l.players} player{l.players === 1 ? '' : 's'}</small></span>
             <span>→</span>
           </Link>

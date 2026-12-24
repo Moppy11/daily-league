@@ -35,11 +35,11 @@ export default async function VotePage({ params, searchParams }) {
           <p className="muted">🗳️ Vote on next week&apos;s games</p>
         </div>
       </div>
-      <div className="pills" aria-label="League sections">
-        <Link href={`/leagues/${league.id}`}>🏆 Table</Link>
-        <Link href={`/leagues/${league.id}/chat`} prefetch={false}>💬 Chat</Link>
-        <Link href={`/leagues/${league.id}/vote`} className="on">🗳️ Games vote{week ? ' · open' : ''}</Link>
-      </div>
+      <nav className="pills" aria-label="League sections">
+        <Link href={`/leagues/${league.id}`}><span aria-hidden="true">🏆 </span>Table</Link>
+        <Link href={`/leagues/${league.id}/chat`} prefetch={false}><span aria-hidden="true">💬 </span>Chat</Link>
+        <Link href={`/leagues/${league.id}/vote`} className="on" aria-current="page"><span aria-hidden="true">🗳️ </span>Games vote{week ? ' · open' : ''}</Link>
+      </nav>
       <Flash sp={sp} />
       {tie && (
         <section className="card notice tie">

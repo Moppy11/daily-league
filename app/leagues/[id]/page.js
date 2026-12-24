@@ -163,7 +163,7 @@ export default async function LeaguePage({ params, searchParams }) {
           <h1>{league.name}</h1>
           <p className="muted">{members.length} player{members.length === 1 ? '' : 's'} · admin {admin?.display_name}</p>
         </div>
-        <CopyLink path={`/join/${league.code}`} text={invite} />
+        <CopyLink path={`/join/${league.code}`} text={invite} label="Invite friends" />
       </div>
       {!league.is_open && members.length === 1 && (
         <div className="card invite-card">
@@ -181,11 +181,11 @@ export default async function LeaguePage({ params, searchParams }) {
           <Link className="btn primary small" href="/leagues#create">Start a league with friends →</Link>
         </div>
       )}
-      {!league.is_open && <div className="pills" aria-label="League sections">
-        <Link href={base} className="on">🏆 Table</Link>
-        <Link href={`${base}/chat`} prefetch={false}>💬 Chat{unseen > 0 ? ` · ${unseen} new` : ''}</Link>
-        <Link href={`${base}/vote`} prefetch={false}>🗳️ Games vote{openBallotWeek(today) ? ' · open' : ''}</Link>
-      </div>}
+      {!league.is_open && <nav className="pills" aria-label="League sections">
+        <Link href={base} className="on" aria-current="page"><span aria-hidden="true">🏆 </span>Table</Link>
+        <Link href={`${base}/chat`} prefetch={false}><span aria-hidden="true">💬 </span>Chat{unseen > 0 ? ` · ${unseen} new` : ''}</Link>
+        <Link href={`${base}/vote`} prefetch={false}><span aria-hidden="true">🗳️ </span>Games vote{openBallotWeek(today) ? ' · open' : ''}</Link>
+      </nav>}
 
       <nav className="card play-strip" aria-label="Play today's games">
         <b>Play today</b>

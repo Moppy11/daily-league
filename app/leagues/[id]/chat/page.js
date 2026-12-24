@@ -57,11 +57,11 @@ export default async function Chat({ params, searchParams }) {
           <p className="muted">Admin: {league.admin}</p>
         </div>
       </div>
-      <div className="pills" aria-label="League sections">
-        <Link href={`/leagues/${league.id}`}>🏆 Table</Link>
-        <Link href={`/leagues/${league.id}/chat`} className="on">💬 Chat</Link>
-        <Link href={`/leagues/${league.id}/vote`} prefetch={false}>🗳️ Games vote</Link>
-      </div>
+      <nav className="pills" aria-label="League sections">
+        <Link href={`/leagues/${league.id}`}><span aria-hidden="true">🏆 </span>Table</Link>
+        <Link href={`/leagues/${league.id}/chat`} className="on" aria-current="page"><span aria-hidden="true">💬 </span>Chat</Link>
+        <Link href={`/leagues/${league.id}/vote`} prefetch={false}><span aria-hidden="true">🗳️ </span>Games vote</Link>
+      </nav>
       <Flash sp={sp} />
 
       <div className="cols">

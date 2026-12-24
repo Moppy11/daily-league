@@ -4,12 +4,12 @@ import { useRef } from 'react';
 import { logout } from './actions';
 import Submit from './Submit';
 
-export default function LogoutButton() {
+export default function LogoutButton({ className = 'link' }) {
   const dialog = useRef(null);
 
   return (
     <>
-      <button className="link" type="button" onClick={() => dialog.current.showModal()}>
+      <button className={className} type="button" onClick={() => dialog.current.showModal()}>
         Log out
       </button>
       <dialog ref={dialog} className="logout-dialog" aria-labelledby="logout-title">

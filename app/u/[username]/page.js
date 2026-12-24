@@ -175,19 +175,6 @@ export default async function Profile({ params, searchParams }) {
   return (
     <>
       {head(all.current)}
-      {self && (
-        <form action={setVisibility} className="card row privacy">
-          <label className="grow">Who can see your stats page
-            <select name="visibility" defaultValue={person.stats_visibility}>
-              <option value="public">Anyone with the link</option>
-              <option value="friends">Friends only</option>
-              <option value="private">Only me</option>
-            </select>
-          </label>
-          <Submit className="btn">Save</Submit>
-          <small className="muted full">Scores you post still appear in the leagues you&apos;ve joined, whatever you choose here.</small>
-        </form>
-      )}
       <div className="stats">
         <div><b>{scores.length}</b><small>results posted</small></div>
         <div><b>{new Set(scores.map((s) => s.play_date)).size}</b><small>days played</small></div>
@@ -271,6 +258,19 @@ export default async function Profile({ params, searchParams }) {
       )}
       </div>
       </div>
+      {self && (
+        <details className="card privacy-fold"><summary>Who can see this page</summary><form action={setVisibility} className="row privacy">
+          <label className="grow">Who can see your stats page
+            <select name="visibility" defaultValue={person.stats_visibility}>
+              <option value="public">Anyone with the link</option>
+              <option value="friends">Friends only</option>
+              <option value="private">Only me</option>
+            </select>
+          </label>
+          <Submit className="btn">Save</Submit>
+          <small className="muted full">Scores you post still appear in the leagues you&apos;ve joined, whatever you choose here.</small>
+        </form></details>
+      )}
     </>
   );
 }

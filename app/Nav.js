@@ -13,7 +13,7 @@ const ITEMS = [
   ['/notifications', '🔔', 'Alerts'],
   ['/me', '📈', 'Stats'],
 ];
-// The phone dock has room for four plus the post button; Alerts sits in the top bar there.
+// The phone dock has room for four plus the post button; Friends and Alerts sit in the top bar there.
 const DOCK = ['/', '/leagues', '/games', '/me'];
 
 function Badge({ n }) {
@@ -33,9 +33,9 @@ export default function Nav({ username, name, alerts = 0, leagues = [] }) {
   return (
     <>
       {/* Computers: a sidebar. */}
-      <aside className="side" aria-label="Main">
+      <nav className="side" aria-label="Main">
         <Link href="/" className="brand"><img src="/logo.png" alt="" width="28" height="28" /> Daily League</Link>
-        <nav className="side-nav">{ITEMS.map(item)}</nav>
+        <div className="side-nav">{ITEMS.map(item)}</div>
         <Link href="/share" className="btn primary side-post">＋ Post a result</Link>
         {leagues.length > 0 && <small className="side-label">Your leagues</small>}
         <div className="side-leagues">
@@ -54,13 +54,14 @@ export default function Nav({ username, name, alerts = 0, leagues = [] }) {
             <LogoutButton />
           </div>
         </div>
-      </aside>
+      </nav>
 
+      <Link href="/friends" className={'top-alerts top-friends' + (active('/friends') ? ' on' : '')} aria-label="Friends and duels" title="Friends and duels">👥</Link>
       {/* Phones: alerts up top, a floating dock at the bottom with the post button in the middle. */}
       <Link href="/notifications" prefetch={false} className={'top-alerts' + (active('/notifications') ? ' on' : '')} aria-label="Alerts" title="Alerts">
         🔔<Badge n={active('/notifications') ? 0 : alerts} />
       </Link>
-      <nav className="tabs dock" aria-label="Main">
+      <nav className="tabs dock" aria-label="Main menu">
         {ITEMS.filter(([h]) => DOCK.includes(h)).slice(0, 2).map(item)}
         <Link href="/share" className="fab" aria-label="Post a result">＋</Link>
         {ITEMS.filter(([h]) => DOCK.includes(h)).slice(2).map(item)}

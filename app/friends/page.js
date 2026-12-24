@@ -43,7 +43,7 @@ export default async function Friends({ searchParams }) {
       <p className="muted">Your username is <b>@{user.username}</b>. Friends can invite each other to leagues and see each other&apos;s stats.</p>
       <Flash sp={sp} />
       <form action="/friends" method="get" className="card row" role="search">
-        <input className="grow" name="q" defaultValue={term} required minLength={2} placeholder="Search by name or username" aria-label="Search players" autoCapitalize="none" />
+        <input className="grow" name="q" defaultValue={term} required minLength={2} placeholder="Name or @username" aria-label="Search players" autoCapitalize="none" />
         <button className="btn primary">Search</button>
       </form>
       {term.length >= 2 && (
