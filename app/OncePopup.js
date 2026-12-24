@@ -1,5 +1,6 @@
 'use client';
-import { useState, useTransition } from 'react';
+import { useRef, useState, useTransition } from 'react';
+import { useDialog } from './useDialog';
 import { useRouter } from 'next/navigation';
 import { dismissFlag } from './actions';
 
@@ -8,6 +9,8 @@ export default function OncePopup({ flag, title, children, link = null, tone = '
   const [open, setOpen] = useState(true);
   const [, start] = useTransition();
   const router = useRouter();
+  const box = useRef(null);
+  useDialog(box, null, open);
   if (!open) return null;
   const close = (href) => {
     setOpen(false);
@@ -15,13 +18,13 @@ export default function OncePopup({ flag, title, children, link = null, tone = '
     start(async () => { await dismissFlag(f); if (href) router.push(href); });
   };
   return (
-    <div className="moment-backdrop" style={{ zIndex: layer }} role="dialog" aria-modal="true" aria-label={title}>
+    <div className="moment-backdrop" style={{ zIndex: layer }} role="dialog" aria-modal="true" aria-label={title} ref={box}>
       <div className={'moment card once ' + tone}>
         <p className="moment-body">{title}</p>
         <div className="once-text">{children}</div>
         <div className="row moment-actions">
           {link && <button type="button" className="btn" onClick={() => close(link.href)}>{link.label}</button>}
-          <button type="button" className="btn primary" onClick={() => close(null)}>Got it</button>
+          <button type="button" className="btn primary" data-escape="" data-autofocus="" onClick={() => close(null)}>Got it</button>
         </div>
       </div>
     </div>

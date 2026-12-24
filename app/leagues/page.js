@@ -8,6 +8,8 @@ import Flash from '../Flash';
 import { Avatar } from '../ui';
 import Submit from '../Submit';
 
+export const metadata = { title: 'Leagues' };
+
 export default async function Leagues({ searchParams }) {
   const sp = await searchParams;
   const find = typeof sp.find === 'string' ? sp.find.trim().slice(0, 40) : '';
@@ -85,7 +87,7 @@ export default async function Leagues({ searchParams }) {
 
       <h2>Join a league</h2>
       <form action={joinLeague} className="card row">
-        <input className="grow" name="code" required placeholder="Invite code or link" aria-label="Invite code or link" />
+        <input className="grow" name="code" required placeholder="Paste the invite link a friend sent you" aria-label="Invite link" />
         <Submit>Join</Submit>
       </form>
 
@@ -94,13 +96,24 @@ export default async function Leagues({ searchParams }) {
         <label>League name<input name="name" required maxLength={40} placeholder="e.g. Office Dailies" /></label>
         <fieldset>
           <legend>Games that count <small className="muted">(10 max, so it never feels like a chore)</small></legend>
+          {/* Your own games show first; the long list of the rest stays folded, so Create league isn't far below on phones. */}
           <div className="checks">
-            {options.map((g) => (
+            {options.filter((g) => preset.has(g.id)).map((g) => (
               <label key={g.id} className="check">
-                <input type="checkbox" name="games" value={g.id} defaultChecked={preset.has(g.id)} /> {g.emoji} {g.name}
+                <input type="checkbox" name="games" value={g.id} defaultChecked /> {g.emoji} {g.name}
               </label>
             ))}
           </div>
+          <details className="more-games">
+            <summary>More games ({options.filter((g) => !preset.has(g.id)).length})</summary>
+            <div className="checks">
+              {options.filter((g) => !preset.has(g.id)).map((g) => (
+                <label key={g.id} className="check">
+                  <input type="checkbox" name="games" value={g.id} /> {g.emoji} {g.name}
+                </label>
+              ))}
+            </div>
+          </details>
         </fieldset>
         <fieldset>
           <legend>Invite friends</legend>

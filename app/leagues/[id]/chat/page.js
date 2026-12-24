@@ -11,6 +11,8 @@ import Flash from '../../../Flash';
 import Submit from '../../../Submit';
 import AutoRefresh from '../../../AutoRefresh';
 
+export const metadata = { title: 'League chat' };
+
 export default async function Chat({ params, searchParams }) {
   const { id } = await params;
   const sp = await searchParams;
@@ -50,7 +52,7 @@ export default async function Chat({ params, searchParams }) {
 
   return (
     <>
-      <AutoRefresh />
+      <AutoRefresh league={league.id} last={messages.length ? Number(messages[0].id) : 0} />
       <div className="headline">
         <div>
           <h1>{league.name}</h1>
@@ -72,7 +74,7 @@ export default async function Chat({ params, searchParams }) {
             <Submit>Send</Submit>
           </form>
           {messages.length === 0 && <p className="muted">No messages yet. Say hello.</p>}
-          <div className="chat" aria-live="polite">
+          <div className="chat" role="log" aria-label="Messages">
             {messages.map((m) => {
               const mine = m.user_id === user.id;
               if (m.kind === 'recap') {
@@ -126,7 +128,7 @@ export default async function Chat({ params, searchParams }) {
                   <form className="msg-tools">
                     <input type="hidden" name="message" value={m.id} />
                     {isAdmin && reports[m.id] && <small className="queried">⚑ Reported by {reports[m.id].n}</small>}
-                    {!mine && !reports[m.id]?.mine && <button className="link" formAction={reportMessage}>Report</button>}
+                    {!mine && !reports[m.id]?.mine && <button className="link" formAction={reportMessage} aria-label={`Report message from ${m.display_name ?? 'this player'}`}>Report</button>}
                     {(mine || isAdmin) && <button className="link" formAction={deleteMessage}>Delete</button>}
                   </form>
                 </div>
@@ -142,7 +144,7 @@ export default async function Chat({ params, searchParams }) {
               <p className="muted">
                 You&apos;re the admin, so only you can change which games count.
                 Requests from other players appear in the chat with Add and Decline buttons.{' '}
-                <Link href={`/leagues/${league.id}`}>Change games on the standings page</Link>.
+                <Link href={`/leagues/${league.id}`}>Change games on the league page</Link>.
               </p>
             ) : (
               <>

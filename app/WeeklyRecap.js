@@ -25,7 +25,7 @@ export default function WeeklyRecap({ recap, league, me, dismiss = false, showLi
           <form action={dismissRecap}>
             <input type="hidden" name="league" value={league.id} />
             <input type="hidden" name="week" value={week} />
-            <button className="btn small" aria-label="Close the weekly recap">Got it</button>
+            <button className="btn small" aria-label="Got it, close the weekly recap">Got it</button>
           </form>
         )}
       </div>

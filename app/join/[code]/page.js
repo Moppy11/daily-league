@@ -17,7 +17,7 @@ export async function generateMetadata({ params }) {
   const games = gameLine(gameInfo, 3);
   const description = `${league.owner} invited you to ${league.name} · ${league.players} player${league.players === 1 ? '' : 's'}${games ? ` · ${games}` : ''}. Post your daily game results and race your friends each week.`;
   return {
-    title, description, robots: { index: false, follow: false },
+    title: { absolute: title }, description, robots: { index: false, follow: false },
     openGraph: { title, description, siteName: 'Daily League', type: 'website', url: `/join/${code}` },
     twitter: { card: 'summary_large_image', title, description },
   };

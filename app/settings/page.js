@@ -12,6 +12,8 @@ import LogoutButton from '../LogoutButton';
 import { isSiteAdmin } from '@/lib/admin';
 import { vapidKeys } from '@/lib/push';
 
+export const metadata = { title: 'Settings' };
+
 export default async function Settings({ searchParams }) {
   const sp = await searchParams;
   const user = await requireUser('/settings');

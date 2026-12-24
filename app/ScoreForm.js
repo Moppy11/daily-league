@@ -22,7 +22,7 @@ export default function ScoreForm({ g, back = '/' }) {
       ) : (
         <input name="manual" required placeholder={manualHint(g)} aria-label={`${g.name} score`} />
       )}
-      <Submit className="btn primary small">Post score</Submit>
+      <Submit className="btn primary small" aria-label={`Post your ${g.name} result`}>Post result</Submit>
     </form>
   );
 }

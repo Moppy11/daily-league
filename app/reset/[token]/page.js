@@ -5,6 +5,8 @@ import { resetWithLink } from '../../actions';
 import Flash from '../../Flash';
 import Submit from '../../Submit';
 
+export const metadata = { title: 'Choose a new password', robots: { index: false } };
+
 export default async function ResetLink({ params, searchParams }) {
   const { token } = await params;
   const sp = await searchParams;

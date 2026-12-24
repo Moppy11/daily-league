@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { GAMES } from '@/lib/games';
 
 export const metadata = {
-  title: 'FAQ · Daily League',
+  title: 'FAQ',
   description: 'How Daily League works: posting daily game results, league scoring, handicaps, and the games it supports.',
 };
 
@@ -44,7 +44,7 @@ export default function Faq() {
         </details>
       ))}
       <h2>Still stuck?</h2>
-      <p>{contact ? <>Email <a href={`mailto:${contact}`}>{contact}</a> and we&apos;ll get back to you.</> : 'Ask in your league chat.'}</p>
+      <p>{contact ? <>Email <a href={`mailto:${contact}`}>{contact}</a> and we&apos;ll get back to you.</> : <>If you&apos;re in a league, ask in its chat. Otherwise <Link href="/signup">sign up</Link> and start one: it&apos;s free.</>}</p>
     </section>
   );
 }

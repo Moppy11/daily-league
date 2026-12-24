@@ -1,4 +1,4 @@
-export const metadata = { title: 'Privacy · Daily League' };
+export const metadata = { title: 'Privacy' };
 
 export default function Privacy() {
   const contact = process.env.CONTACT_EMAIL;

@@ -14,6 +14,12 @@ import CopyLink from '../../CopyLink';
 import FriendButton from '../../FriendButton';
 import Submit from '../../Submit';
 
+// Profiles carry real names, so they stay out of search results.
+export async function generateMetadata({ params }) {
+  const { username } = await params;
+  return { title: `@${String(username).toLowerCase().slice(0, 30)}`, robots: { index: false, follow: false } };
+}
+
 function streaks(dates, today) {
   const set = new Set(dates);
   let current = 0;
@@ -189,7 +195,7 @@ export default async function Profile({ params, searchParams }) {
       <div className="badges">
         {badges.map((b) => (
           <span key={b.id} className={'badge-chip' + (b.earned ? '' : ' locked')} title={b.desc}>
-            <span aria-hidden="true">{b.earned ? b.emoji : '🔒'}</span> {b.name}
+            <span aria-hidden="true">{b.earned ? b.emoji : '🔒'}</span> {b.name}<span className="sr-only">{b.earned ? ' (earned)' : ' (locked)'}</span>
             <small>{b.desc}</small>
           </span>
         ))}

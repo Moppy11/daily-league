@@ -6,6 +6,8 @@ import { addDays, prettyDate } from '@/lib/dates';
 import { acceptDuel, declineDuel } from '../actions';
 import Flash from '../Flash';
 
+export const metadata = { title: 'Duels' };
+
 export default async function Duels({ searchParams }) {
   const sp = await searchParams;
   const user = await requireUser('/duels');

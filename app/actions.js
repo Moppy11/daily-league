@@ -117,7 +117,7 @@ export async function signup(fd) {
       ok(to, `Welcome! Your ${saved.game.name} ${formatScore(saved.game, saved.score)} is saved and ranked.${loginNote}`);
     }
   }
-  ok(to, (inviteName ? `Welcome to ${inviteName}! Post today's results below: they count from today.`
+  ok(to, (inviteName ? `Welcome to ${inviteName}! Post a result below: results count from today.`
     : open ? 'Welcome! You\'re in The Krillion Open: post today\'s results below to get ranked.'
     : 'Welcome! Pick the games you play to get started.') + loginNote);
 }
@@ -372,7 +372,10 @@ async function recordScore(user, fd, back) {
     if (game.weak && !/https?:\/\//i.test(text) && text.split('\n').filter((l) => l.trim()).length < 3) manual = true;
   } else {
     score = parseManual(game, manualInput);
-    if (score === null) fail(back, `Enter a valid ${game.name} score.`);
+    if (score === null && !String(manualInput ?? '').trim()) fail(back, game.pasteOnly || game.parse
+      ? `Paste your ${game.name} result first: tap Share in the game, then paste it in the box.`
+      : `Type your ${game.name} score first.`);
+    if (score === null) fail(back, `${game.name} scores look like ${game.hint?.match(/e\.g\. "([^"]+)"/)?.[1] ?? 'the number the game shows'}. Check the number and try again.`);
     manual = true;
   }
   // Games with no share text (Kabloom) need their picture with the score, so the league can check it.
@@ -459,7 +462,7 @@ export async function castVote(fd) {
   if (!league?.is_member) fail('/leagues', 'You are not in that league.');
   if (league.is_open) fail(`/leagues/${id}`, 'The open league has no chat, game votes or reminders.');
   const week = openBallotWeek(await userToday());
-  if (!week) fail(path, 'Voting is open from Friday until Sunday at 11:59pm.');
+  if (!week) fail(path, 'Voting is open from Friday until Sunday at 11:59pm your time.');
   if (!(await ballot(id, week)).some((i) => i.game.id === gameId)) fail(path, 'That game is not on this week\'s ballot.');
   if (vote !== 'yes' && vote !== 'no') fail(path, 'Vote yes or no.');
   // A vote can be changed any time until voting closes.
@@ -479,7 +482,7 @@ export async function overrideVote(fd) {
   const league = await membership(id, user.id);
   if (!league || league.owner_id !== user.id) fail(path, 'Only the league admin can override the vote.');
   const week = openBallotWeek(await userToday());
-  if (!week) fail(path, 'The vote is open from Friday until Sunday at 11:59pm.');
+  if (!week) fail(path, 'The vote is open from Friday until Sunday at 11:59pm your time.');
   const items = await ballot(id, week);
   const item = items.find((i) => i.game.id === gameId);
   if (!item) fail(path, 'That game is not on this week\'s ballot.');
@@ -507,7 +510,7 @@ export async function nominateGame(fd) {
   if (!league?.is_member) fail('/leagues', 'You are not in that league.');
   if (league.is_open) fail(`/leagues/${id}`, 'The open league has no chat, game votes or reminders.');
   const week = openBallotWeek(await userToday());
-  if (!week) fail(path, 'Games can be put forward from Friday until Sunday at 11:59pm.');
+  if (!week) fail(path, 'Games can be put forward from Friday until Sunday at 11:59pm your time.');
   const game = (await gamesByIds([gameId]))[gameId];
   if (!game) fail(path, 'Pick a game to put forward.');
   if ((await ballot(id, week)).some((i) => i.game.id === gameId)) fail(path, `${game.name} is already on the ballot.`);

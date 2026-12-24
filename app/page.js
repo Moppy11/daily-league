@@ -22,6 +22,12 @@ import { vapidKeys } from '@/lib/push';
 import PushMove from './PushMove';
 import { canonicalHost } from '@/lib/hosts';
 
+// Logged in, this page is Today; logged out, the front page keeps the site's own title.
+export async function generateMetadata() {
+  const { getUser } = await import('@/lib/auth');
+  return (await getUser()) ? { title: { absolute: 'Today · Daily League' } } : {};
+}
+
 export default async function Home({ searchParams }) {
   const sp = await searchParams;
   const user = await getUser();
@@ -116,6 +122,7 @@ export default async function Home({ searchParams }) {
           <span key={d} className={(d === today ? 'today ' : '') + (d > today ? 'future ' : '') + (played.has(d) ? 'played' : '')}
             title={played.has(d) ? 'You posted a result' : d > today ? '' : 'No results'}>
             <small>{'MTWTFSS'[i]}</small><b>{Number(d.slice(8))}</b><i />
+            <span className="sr-only">{played.has(d) ? ', posted' : d > today ? '' : ', nothing posted'}</span>
           </span>
         ))}
       </div>
@@ -168,7 +175,7 @@ export default async function Home({ searchParams }) {
               <div className="game-head">
                 <span className="emoji">{g.emoji}</span>
                 <b>{g.name}</b>
-                {s ? <span className="score">{formatScore(g, s.score)} 🔒</span>
+                {s ? <span className="score">{formatScore(g, s.score)}{s.manual && <span title="Entered by hand or edited: marked for your league"> ✍️<span className="sr-only"> entered by hand</span></span>} <span aria-hidden="true">🔒</span><span className="sr-only">locked</span></span>
                   : g.url && <a className="btn small" href={g.url} target="_blank" rel="noreferrer">Play ↗</a>}
               </div>
               {s && (s.has_proof
@@ -216,7 +223,7 @@ function HowTo() {
       <ol>
         <li>Finish today&apos;s game on its own website.</li>
         <li>Tap the game&apos;s <b>Share</b> button. It copies your result.</li>
-        <li>Paste it here <b>exactly as copied</b> and tap <b>Post score</b>.</li>
+        <li>Paste it here <b>exactly as copied</b> and tap <b>Post result</b>.</li>
       </ol>
       <p className="warn">
         <b>Don&apos;t type or edit your result.</b> Pastes are checked against the game&apos;s own format and today&apos;s

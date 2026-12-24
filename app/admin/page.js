@@ -6,7 +6,7 @@ import { isSiteAdmin } from '@/lib/admin';
 import { addDays, prettyDate } from '@/lib/dates';
 import SignupChart from './SignupChart';
 
-export const metadata = { title: 'Admin · Daily League', robots: { index: false, follow: false } };
+export const metadata = { title: 'Admin', robots: { index: false, follow: false } };
 
 const DAYS = 30;
 

@@ -3,6 +3,8 @@ import { resetPassword } from '../actions';
 import Flash from '../Flash';
 import Submit from '../Submit';
 
+export const metadata = { title: 'Reset password', robots: { index: false } };
+
 export default async function Reset({ searchParams }) {
   const sp = await searchParams;
   return (

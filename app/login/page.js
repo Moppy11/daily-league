@@ -6,6 +6,8 @@ import { login } from '../actions';
 import Flash from '../Flash';
 import Submit from '../Submit';
 
+export const metadata = { title: 'Log in' };
+
 export default async function Page({ searchParams }) {
   const sp = await searchParams;
   const next = typeof sp.next === 'string' ? sp.next : '/';

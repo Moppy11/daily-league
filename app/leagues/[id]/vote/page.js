@@ -62,7 +62,7 @@ export default async function VotePage({ params, searchParams }) {
       )}
       {!week ? (
         <section className="card">
-          <p>Voting opens on <b>Friday</b> and closes on <b>Sunday at 11:59pm</b>, just before the league resets.</p>
+          <p>Voting opens on <b>Friday</b> and closes on <b>Sunday at 11:59pm your time</b>, just before the league resets.</p>
           <p className="muted small">Everyone votes yes or no on each game. A game with {NO_LIMIT} or more &quot;no&quot; votes is out the next week.</p>
           <p className="muted small">A league plays <b>{MAX_GAMES} games at most</b>, so it never feels like a chore. If more than {MAX_GAMES} get through, the ones with the most &quot;yes&quot; votes go in; a tie for the last place is the admin&apos;s call.</p>
         </section>
@@ -71,7 +71,7 @@ export default async function VotePage({ params, searchParams }) {
           <section className="card notice">
             <span>
               Vote yes or no on each game; you can change your vote until voting closes. <b>Try any game you don&apos;t know before you vote</b>, so the vote is fair.
-              {' '}A game with {NO_LIMIT} or more &quot;no&quot; votes is out next week (from {prettyDate(week)}). Voting closes {prettyDate(addDays(week, -1))} at 11:59pm.
+              {' '}A game with {NO_LIMIT} or more &quot;no&quot; votes is out next week (from {prettyDate(week)}). Voting closes {prettyDate(addDays(week, -1))} at 11:59pm your time.
               {' '}<b>{MAX_GAMES} games max:</b> if more get through, the most &quot;yes&quot; votes go in, and a tie for the last place is the admin&apos;s call. The admin can also set any game to always in or always out.
             </span>
           </section>

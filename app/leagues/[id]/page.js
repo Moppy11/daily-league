@@ -22,6 +22,16 @@ import OncePopup from '../../OncePopup';
 import PostResult from '../../PostResult';
 import ScoreForm from '../../ScoreForm';
 
+// The tab shows the league's name, to its members only.
+export async function generateMetadata({ params }) {
+  const { id } = await params;
+  const { getUser } = await import('@/lib/auth');
+  const user = await getUser();
+  const l = user && /^\d+$/.test(id) ? await q1(
+    'select l.name from leagues l join league_members m on m.league_id = l.id and m.user_id = $2 where l.id = $1', [Number(id), user.id]) : null;
+  return { title: l ? l.name : 'League', robots: { index: false } };
+}
+
 export default async function LeaguePage({ params, searchParams }) {
   const { id } = await params;
   const sp = await searchParams;
@@ -234,7 +244,7 @@ export default async function LeaguePage({ params, searchParams }) {
       })()}
       {!league.is_open && members.length >= 2 && openBallotWeek(today) && (
         <Link href={`${base}/vote`} className="card notice">
-          <span>🗳️ <b>Vote on next week&apos;s games.</b> Open until Sunday 11:59pm. Two &quot;no&quot; votes and a game is out.</span>
+          <span>🗳️ <b>Vote on next week&apos;s games.</b> Open until Sunday 11:59pm your time. Two &quot;no&quot; votes and a game is out.</span>
           <span>→</span>
         </Link>
       )}
@@ -292,8 +302,8 @@ export default async function LeaguePage({ params, searchParams }) {
                       {r.pos}
                       {anyToday && startedBefore && before[r.user.id] !== undefined && before[r.user.id] !== r.pos && (
                         before[r.user.id] > r.pos
-                          ? <span className="move up" title={`Up ${before[r.user.id] - r.pos} today`}>▲</span>
-                          : <span className="move down" title={`Down ${r.pos - before[r.user.id]} today`}>▼</span>
+                          ? <span className="move up" title={`Up ${before[r.user.id] - r.pos} today`}><span aria-hidden="true">▲</span><span className="sr-only">up {before[r.user.id] - r.pos} today</span></span>
+                          : <span className="move down" title={`Down ${r.pos - before[r.user.id]} today`}><span aria-hidden="true">▼</span><span className="sr-only">down {r.pos - before[r.user.id]} today</span></span>
                       )}
                     </td>
                     <td className="left name"><span className="name-cell"><Avatar name={r.user.display_name} colour={colours[r.user.id]} size={30} /><Link href={`/u/${r.user.username}`}>{r.user.display_name}</Link></span></td>
@@ -407,7 +417,7 @@ export default async function LeaguePage({ params, searchParams }) {
                           <Medal pos={ranked.get(s.user_id).rank} />
                           <Avatar name={byId[s.user_id].display_name} colour={colours[s.user_id]} size={26} />
                           <Link className="player grow" href={`/u/${byId[s.user_id].username}`}>{byId[s.user_id].display_name}</Link>
-                          {s.manual && <span className="mark" title={s.pasted ? 'Edited after pasting, not verified' : 'Typed by hand, not verified'}>✍️</span>}
+                          {s.manual && <span className="mark" title={s.pasted ? 'Edited after pasting, not verified' : 'Typed by hand, not verified'}><span aria-hidden="true">✍️</span><span className="sr-only">{s.pasted ? 'edited after pasting, not verified' : 'typed by hand, not verified'}</span></span>}
                           {s.flagged && <span className="mark" title="Puzzle number differs from other players">⚠️</span>}
                           {s.last && <span className="mark" title="Ranked last for this day by the admin">⬇️</span>}
                           <b className="board-score">{formatScore(g, s.score)}</b>
@@ -487,7 +497,7 @@ export default async function LeaguePage({ params, searchParams }) {
                     <input type="hidden" name="league" value={league.id} />
                     <input type="hidden" name="game" value={g.id} />
                     <span className="muted small grow">Still to play: {waiting.map((m) => m.display_name).join(', ')}</span>
-                    {waiting.some((m) => m.id !== user.id) && <Submit className="link">⏰ Remind</Submit>}
+                    {waiting.some((m) => m.id !== user.id) && <Submit className="link remind" aria-label={`Remind players to play ${g.name}`}><span aria-hidden="true">⏰ </span>Remind</Submit>}
                   </form>
                 )}
               </section>

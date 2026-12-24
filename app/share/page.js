@@ -5,6 +5,8 @@ import { submitScore } from '../actions';
 import Submit from '../Submit';
 import PasteBox from '../PasteBox';
 
+export const metadata = { title: 'Post a result' };
+
 // Where a result lands when it is shared to Daily League from a game's Share button,
 // and a quick "paste anything" box that works out the game for you.
 export default async function Share({ searchParams }) {
@@ -26,7 +28,7 @@ export default async function Share({ searchParams }) {
           <textarea name="text" rows={6} readOnly defaultValue={text} aria-label="Shared result" />
           <input type="hidden" name="edited" value={sp.edited === '1' ? '1' : '0'} />
           {sp.edited === '1' && <small className="edit-warn">✍️ This was changed after pasting, so it will be marked as edited for your league.</small>}
-          <Submit>Post score</Submit>
+          <Submit>Post result</Submit>
         </form>
       ) : (
         <form action="/share" method="get" className="stack">

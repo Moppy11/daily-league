@@ -7,6 +7,8 @@ import CopyLink from '../CopyLink';
 import FriendButton from '../FriendButton';
 import Submit from '../Submit';
 
+export const metadata = { title: 'Friends' };
+
 export default async function Friends({ searchParams }) {
   const sp = await searchParams;
   const user = await requireUser('/friends');

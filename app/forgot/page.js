@@ -4,6 +4,8 @@ import { emailEnabled } from '@/lib/email';
 import Flash from '../Flash';
 import Submit from '../Submit';
 
+export const metadata = { title: 'Forgot password' };
+
 export default async function Forgot({ searchParams }) {
   const sp = await searchParams;
   return (

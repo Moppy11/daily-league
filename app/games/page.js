@@ -6,6 +6,8 @@ import { toggleGame, createCustomGame } from '../actions';
 import Flash from '../Flash';
 import Submit from '../Submit';
 
+export const metadata = { title: 'Games' };
+
 export default async function GamesPage({ searchParams }) {
   const sp = await searchParams;
   const user = await requireUser('/games');

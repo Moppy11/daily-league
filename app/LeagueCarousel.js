@@ -12,15 +12,17 @@ export default function LeagueCarousel({ cards }) {
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
   const [tick, setTick] = useState(0);          // bumped by a manual move, to restart the timer
+  const [stopped, setStopped] = useState(false); // the pause button, or the phone asking for less motion
+  useEffect(() => { if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) setStopped(true); }, []);
   const touch = useRef(null);
   const n = cards.length;
   const go = (to) => { setI(((to % n) + n) % n); setTick((t) => t + 1); };
 
   useEffect(() => {
-    if (n < 2 || paused) return;
+    if (n < 2 || paused || stopped) return;
     const t = setInterval(() => { if (!document.hidden) setI((x) => (x + 1) % n); }, EVERY);
     return () => clearInterval(t);
-  }, [n, paused, tick]);
+  }, [n, paused, stopped, tick]);
 
   return (
     <section className={'hero-carousel' + (n > 1 ? ' multi' : '')} aria-roledescription="carousel" aria-label="Your leagues this week"
@@ -43,7 +45,7 @@ export default function LeagueCarousel({ cards }) {
               ))}
             </div>
             {c.left > 0
-              ? <Link className="btn" href="/share">Post today's results</Link>
+              ? <Link className="btn" href="/share">Post a result</Link>
               : <Link className="btn done" href={`/leagues/${c.id}`}>✓ All games completed</Link>}
           </div>
         ))}
@@ -53,6 +55,7 @@ export default function LeagueCarousel({ cards }) {
         <button type="button" className="hero-arrow next" aria-label="Next league" onClick={() => go(i + 1)}>›</button>
         <div className="hero-dots">
           {cards.map((c, k) => <button key={c.id} type="button" className={k === i ? 'on' : ''} aria-label={`Show ${c.name}`} aria-current={k === i ? 'true' : undefined} onClick={() => go(k)} />)}
+          <button type="button" className="hero-pause" aria-label={stopped ? 'Start sliding' : 'Stop sliding'} aria-pressed={stopped} onClick={() => setStopped((x) => !x)}>{stopped ? '▶' : '❚❚'}</button>
         </div>
       </>}
     </section>

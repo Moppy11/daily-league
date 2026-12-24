@@ -33,7 +33,8 @@ export default async function Page({ searchParams }) {
           <small id="username-hint" className="muted">You log in with this. Letters, numbers and _ (you can set the name friends see later).</small>
         </label>
         <label>Password
-          <input name="password" type="password" required minLength={8} autoComplete="new-password" placeholder="8 characters or more" />
+          <input name="password" type="password" required minLength={8} autoComplete="new-password" aria-describedby="pw-rule" />
+          <small id="pw-rule" className="muted">At least 8 characters.</small>
         </label>
         <SignupPaste />
         <Submit>{league ? 'Join the league' : 'Create my account'}</Submit>

@@ -4,6 +4,8 @@ import { requireUser, userToday } from '@/lib/auth';
 import { remainingToday } from '@/lib/notify';
 import { ago } from '@/lib/dates';
 
+export const metadata = { title: 'Alerts' };
+
 const ICON = { score: '📊', chat: '💬', request: '🎮', nudge: '⏰', friend: '👥', join: '🏆', invite: '✉️', account: '🔑', duel: '⚔️', flag: '⚑', admin: '🛠️', laugh: '😂' };
 
 export default async function Notifications() {
@@ -18,7 +20,7 @@ export default async function Notifications() {
 
   return (
     <>
-      <h1>Notifications</h1>
+      <h1>Alerts</h1>
       {left.length > 0 && (
         <Link href="/" className="card notice">
           <span>
@@ -34,7 +36,7 @@ export default async function Notifications() {
           <Link href={n.link} className={'card list-row' + (n.read_at ? '' : ' unread')} key={n.id}>
             <span className="emoji">{ICON[n.kind] ?? '🔔'}</span>
             <span className="grow">{n.body}<small className="muted">{ago(n.created_at)}</small></span>
-            {!n.read_at && <span className="dot" aria-label="New" />}
+            {!n.read_at && <><span className="dot" aria-hidden="true" /><span className="sr-only">New: </span></>}
           </Link>
         ))}
       </div>

@@ -36,11 +36,11 @@ export default function ProofScoreForm({ game, name, max, back = '/' }) {
 
   return (
     <form onSubmit={onSubmit} className="stack">
-      <input name="manual" required inputMode="numeric" pattern="[0-9]" placeholder={`Score (0–${max})`} aria-label={`${name} score out of ${max}`} />
+      <input name="manual" required inputMode="numeric" pattern="[0-9]{1,3}" title={`A whole number from 0 to ${max}`} placeholder={`Score (0–${max})`} aria-label={`${name} score out of ${max}`} />
       <label className="small muted">📷 The picture {name} saves (needed as proof)
         <input name="picture" type="file" accept="image/*" required />
       </label>
-      <button className="btn primary small" disabled={busy} aria-busy={busy}>Post score</button>
+      <button className="btn primary small" disabled={busy} aria-busy={busy}>Post result</button>
       {note && <small className="muted" role="status">{note}</small>}
     </form>
   );
