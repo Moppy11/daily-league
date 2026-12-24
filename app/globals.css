@@ -1050,3 +1050,29 @@ main:focus { outline: none; }
 .hero-dots button:not(.on):not(.hero-pause) { background: rgba(255,255,255,.6); }
 .hero-dots .hero-pause { width: auto; height: auto; min-width: 24px; padding: 2px 6px; margin-left: 4px; background: none; color: rgba(255,255,255,.85); font-size: .62rem; line-height: 1; }
 @media (max-width: 1023px) { html:has(.tabs.dock) { scroll-padding-bottom: 110px; } }
+/* ---- fixes from the second review ---- */
+/* Your own row is always highlighted (it lost to the zebra and leader rules); top and you: gold with a violet edge. */
+.league-table tbody tr.me td { background: var(--soft); }
+.league-table tbody tr.me:first-child td { background: var(--gold-soft); box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
+/* Readable text on the yellow winner banner. */
+.recap-winner .muted, .recap-winner small { color: #4a3600; opacity: 1; }
+/* Logged out: the theme switch sits at the right, not in the middle. */
+.top .brand { margin-right: auto; }
+/* Alert badge: readable in dark mode too. */
+.badge { background: #c4232f; color: #fff; }
+/* Muted text: a touch darker on light mode's grey tiles. */
+:root:not([data-theme="dark"]) { --muted: #5f646d; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --muted: #9a9fa8; } }
+/* Legends wrap cleanly. */
+legend { float: left; width: 100%; padding: 0; margin-bottom: 8px; } legend + * { clear: both; }
+/* The theme switch: a visible track and a centred knob. */
+.theme-switch { box-shadow: inset 0 0 0 1px var(--line), var(--shadow); }
+.theme-switch .knob { top: 4px; }
+/* Prose pages are centred like the rest. */
+.prose { margin-left: auto; margin-right: auto; }
+/* The landing's preview tiles: dashed edge only, full-strength labels. */
+.tt-tiles div { opacity: 1; }
+/* Phones: the landing's game chips wrap instead of hiding in a sideways scroll. */
+.tt-chips { flex-wrap: wrap; overflow: visible; }
+.top-settings { margin-left: 0; } .top-settings.on { background: var(--ink); }
+.copy-manual { display: grid; gap: 4px; width: 100%; margin-top: 8px; color: var(--muted); }

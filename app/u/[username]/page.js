@@ -161,7 +161,7 @@ export default async function Profile({ params, searchParams }) {
   const weekWins = [];
   const myLeagues = [];
   for (const { league_id } of leagueIds) {
-    const l = await loadLeague(league_id);
+    const l = await loadLeague(league_id, today, { quiet: true });   // no vote or practice-player updates from a profile
     if (!l) continue;
     myLeagues.push(l);
     const won = weeklyWinners(l.scores, l.games, l.members, weekStart(today), l.opts.win).filter((w) => w.winners.some((u) => u.id === person.id)).length;
@@ -254,7 +254,7 @@ export default async function Profile({ params, searchParams }) {
                   <tr key={i} className={history[i - 1]?.play_date === s.play_date ? 'same-day' : ''}>
                     <td className="left muted">{history[i - 1]?.play_date === s.play_date ? '' : prettyDate(s.play_date)}</td>
                     <td className="left">{games[s.game_id]?.emoji} {games[s.game_id]?.name}</td>
-                    <td>{formatScore(games[s.game_id], s.score)}{s.manual ? ' ✍️' : ''}</td>
+                    <td>{formatScore(games[s.game_id], s.score)}{s.manual ? <span title="Entered by hand or edited, not verified"> <span aria-hidden="true">✍️</span><span className="sr-only">not verified</span></span> : ''}</td>
                   </tr>
                 ))}
               </tbody>

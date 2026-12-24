@@ -12,6 +12,7 @@ import TzSync from './TzSync';
 import { siteOrigin } from '@/lib/site';
 import Nav from './Nav';
 import SiteAnalytics from './SiteAnalytics';
+import ClearPaste from './ClearPaste';
 import AlertWatcher from './AlertWatcher';
 import Moments from './Moments';
 import { unseenMoments } from '@/lib/moments';
@@ -63,6 +64,7 @@ export default async function RootLayout({ children }) {
         <SiteAnalytics />
         <TzSync />
         {user && <AlertWatcher />}
+        {user && <ClearPaste />}
         {moments.length > 0 && <Moments moments={moments} me={user.id} />}
         {intro && (
           <OncePopup flag="news:handicap" title="⚖️ New: the handicap system" link={{ href: '/leagues', label: 'See my leagues' }}>
@@ -77,7 +79,6 @@ export default async function RootLayout({ children }) {
           <Link href="/" className="brand" aria-label="Daily League, home"><img src="/logo.png" alt="" width="26" height="26" /> <span className="brand-text">Daily League</span></Link>
           {user && <Nav username={user.username} name={user.display_name} alerts={alerts} leagues={leagues} />}
           {!user && <ThemeToggle />}
-          {user && <Link href="/settings" className="link" aria-label="Settings" title="Settings">⚙️</Link>}
           {!user && <Link href="/login" className="btn small">Log in</Link>}
         </header>
         <main id="main" tabIndex={-1} className={user ? 'signed-in' : ''}>{children}</main>

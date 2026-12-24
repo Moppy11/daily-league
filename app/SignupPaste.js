@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 
-// Carries a result pasted on the landing page into the sign-up form, so it's saved with the new account.
+// Carries a result pasted on the landing page into the sign-up or log-in form, so it's saved to that account.
 export default function SignupPaste() {
   const [paste, setPaste] = useState('');
   const [edited, setEdited] = useState('1');
@@ -13,7 +13,7 @@ export default function SignupPaste() {
       <input type="hidden" name="paste" value={paste} />
       <input type="hidden" name="paste_edited" value={edited} />
       <p className="signup-paste">✓ <b>{first}</b> will be saved and ranked as soon as you&apos;re in.
-        {' '}<button type="button" className="link" onClick={() => { try { sessionStorage.removeItem('dl-paste'); } catch {} setPaste(''); }}>Don&apos;t save it</button></p>
+        {' '}<button type="button" className="link" onClick={() => { try { sessionStorage.removeItem('dl-paste'); sessionStorage.removeItem('dl-paste-edited'); } catch {} setPaste(''); }}>Don&apos;t save it</button></p>
     </>
   );
 }

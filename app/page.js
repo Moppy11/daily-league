@@ -97,7 +97,7 @@ export default async function Home({ searchParams }) {
     const rows = top.some((r) => r.user.id === user.id) ? top : [...top.slice(0, 2), me];
     const colours = avatarColours(l.members);
     return {
-      id: l.league.id, name: l.league.name, pos: ordinal(me.pos), total: me.total, line,
+      id: l.league.id, name: l.league.name, pos: lead.total <= 0 && me.total === lead.total ? 'Level' : ordinal(me.pos),   // nobody has scored: no "1st" total: me.total, line,
       left: Object.keys(l.liveGames).filter((id) => !done[id]).length, // this league's games still to post today
       max: Math.max(1, ...table.map((r) => r.total)),
       rows: rows.map((r) => ({ id: r.user.id, name: r.user.display_name, total: r.total, me: r.user.id === user.id, colour: colours[r.user.id] })),
@@ -175,7 +175,7 @@ export default async function Home({ searchParams }) {
               <div className="game-head">
                 <span className="emoji">{g.emoji}</span>
                 <b>{g.name}</b>
-                {s ? <span className="score">{formatScore(g, s.score)}{s.manual && <span title="Entered by hand or edited: marked for your league"> ✍️<span className="sr-only"> entered by hand</span></span>} <span aria-hidden="true">🔒</span><span className="sr-only">locked</span></span>
+                {s ? <span className="score">{formatScore(g, s.score)}{s.manual && <span title="Not verified: typed, changed or too short to check"> ✍️<span className="sr-only"> not verified</span></span>} <span aria-hidden="true">🔒</span><span className="sr-only">locked</span></span>
                   : g.url && <a className="btn small" href={g.url} target="_blank" rel="noreferrer">Play ↗</a>}
               </div>
               {s && (s.has_proof

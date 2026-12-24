@@ -36,6 +36,7 @@ export default async function Join({ params }) {
     );
   }
   const user = await getUser();
+  const removed = user ? (await q('select 1 from league_bans where league_id = $1 and user_id = $2', [league.id, user.id])).length > 0 : false;
   if (user) {
     const member = await q('select 1 from league_members where league_id = $1 and user_id = $2', [league.id, user.id]);
     if (member.length) redirect(`/leagues/${league.id}`);
@@ -51,7 +52,9 @@ export default async function Join({ params }) {
       {people.length > 0 && <p className="join-people">{people.map((p) => p.display_name).join(' · ')}{league.players > people.length ? ` + ${league.players - people.length} more` : ''}</p>}
       {gameInfo.length > 0 && <div className="game-pills join-games">{gameInfo.map((g) => <span key={g.id} className="play-chip">{g.emoji} {g.name}</span>)}</div>}
       <p className="muted small">Paste your daily results, get ranked against everyone in the league, and someone wins every Sunday.</p>
-      {user ? (
+      {user && removed ? (
+        <p className="flash err">The admin removed you from {league.name}, so you can&apos;t rejoin with this link. Ask them to invite you.</p>
+      ) : user ? (
         <form action={joinLeague}>
           <input type="hidden" name="code" value={code} />
           <Submit>Join league</Submit>

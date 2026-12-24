@@ -41,7 +41,7 @@ export default function LeagueCarousel({ cards }) {
             <div className="big"><b>{c.pos}</b><span>{c.total} pts · {c.line}</span></div>
             <div className="mini-race">
               {c.rows.map((r) => (
-                <span key={r.id}><Avatar name={r.name} colour={r.colour} size={26} /><Bar pct={(r.total / c.max) * 100} tone={r.me ? 'violet' : 'white'} /><b>{r.total}</b></span>
+                <span key={r.id}><Avatar name={r.name} colour={r.colour} size={26} /><span className="sr-only">{r.me ? 'You' : r.name}: </span><Bar pct={(r.total / c.max) * 100} tone={r.me ? 'violet' : 'white'} /><b>{r.total}<span className="sr-only"> pts</span></b></span>
               ))}
             </div>
             {c.left > 0
@@ -55,7 +55,7 @@ export default function LeagueCarousel({ cards }) {
         <button type="button" className="hero-arrow next" aria-label="Next league" onClick={() => go(i + 1)}>›</button>
         <div className="hero-dots">
           {cards.map((c, k) => <button key={c.id} type="button" className={k === i ? 'on' : ''} aria-label={`Show ${c.name}`} aria-current={k === i ? 'true' : undefined} onClick={() => go(k)} />)}
-          <button type="button" className="hero-pause" aria-label={stopped ? 'Start sliding' : 'Stop sliding'} aria-pressed={stopped} onClick={() => setStopped((x) => !x)}>{stopped ? '▶' : '❚❚'}</button>
+          <button type="button" className="hero-pause" aria-label="Pause sliding" aria-pressed={stopped} onClick={() => setStopped((x) => !x)}>{stopped ? '▶' : '❚❚'}</button>
         </div>
       </>}
     </section>

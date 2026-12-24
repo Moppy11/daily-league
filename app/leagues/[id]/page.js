@@ -276,11 +276,11 @@ export default async function LeaguePage({ params, searchParams }) {
         <div>
           <div className="table-head">
             <h2>League table</h2>
-            <div className="seg" role="tablist" aria-label="Period">
+            <nav className="seg" aria-label="Period">
               <Link href={href({ view: 'week' })} className={view === 'week' ? 'on' : ''} aria-current={view === 'week' ? 'page' : undefined}>This week</Link>
               {league.handicap_on && <Link href={href({ view: 'handicap' })} className={view === 'handicap' ? 'on' : ''} aria-current={view === 'handicap' ? 'page' : undefined}>Handicap</Link>}
               <Link href={href({ view: 'all' })} className={view === 'all' ? 'on' : ''} aria-current={view === 'all' ? 'page' : undefined}>All time</Link>
-            </div>
+            </nav>
           </div>
           <div className="card table-wrap league-table">
             <table>
@@ -300,7 +300,7 @@ export default async function LeaguePage({ params, searchParams }) {
                   <tr key={r.user.id} className={r.user.id === user.id ? 'me' : ''}>
                     <td className="pos-cell">
                       {r.pos}
-                      {anyToday && startedBefore && before[r.user.id] !== undefined && before[r.user.id] !== r.pos && (
+                      {anyToday && (startedBefore || view === 'handicap') && before[r.user.id] !== undefined && before[r.user.id] !== r.pos && (
                         before[r.user.id] > r.pos
                           ? <span className="move up" title={`Up ${before[r.user.id] - r.pos} today`}><span aria-hidden="true">▲</span><span className="sr-only">up {before[r.user.id] - r.pos} today</span></span>
                           : <span className="move down" title={`Down ${r.pos - before[r.user.id]} today`}><span aria-hidden="true">▼</span><span className="sr-only">down {r.pos - before[r.user.id]} today</span></span>
@@ -417,15 +417,15 @@ export default async function LeaguePage({ params, searchParams }) {
                           <Medal pos={ranked.get(s.user_id).rank} />
                           <Avatar name={byId[s.user_id].display_name} colour={colours[s.user_id]} size={26} />
                           <Link className="player grow" href={`/u/${byId[s.user_id].username}`}>{byId[s.user_id].display_name}</Link>
-                          {s.manual && <span className="mark" title={s.pasted ? 'Edited after pasting, not verified' : 'Typed by hand, not verified'}><span aria-hidden="true">✍️</span><span className="sr-only">{s.pasted ? 'edited after pasting, not verified' : 'typed by hand, not verified'}</span></span>}
-                          {s.flagged && <span className="mark" title="Puzzle number differs from other players">⚠️</span>}
+                          {s.manual && <span className="mark" title={s.pasted ? 'Not verified: changed after pasting, or too short to check' : 'Typed by hand, not verified'}><span aria-hidden="true">✍️</span><span className="sr-only">{s.pasted ? 'not verified' : 'typed by hand, not verified'}</span></span>}
+                          {s.flagged && <span className="mark" title="Puzzle number doesn't match today's"><span aria-hidden="true">⚠️</span><span className="sr-only">puzzle number doesn&apos;t match today&apos;s</span></span>}
                           {s.last && <span className="mark" title="Ranked last for this day by the admin">⬇️</span>}
                           <b className="board-score">{formatScore(g, s.score)}</b>
                           <details className="flag">
                             <summary className={f ? 'raised' : 'info'} title={f ? 'Queried: see the details' : 'More details'} aria-label={`More details on ${byId[s.user_id].display_name}'s result`}>{f ? <>⚑<small>{f.n}</small></> : '🔍'}</summary>
                             <div className="flag-panel">
                               {s.last && <p className="small">⬇️ Ranked last for this day by the admin: it still gets last place&apos;s points.</p>}
-                              {s.manual && <p className="small">{s.pasted ? '✍️ Edited after pasting, so it can\'t be verified.' : '✍️ Typed by hand, so it can\'t be verified.'}</p>}
+                              {s.manual && <p className="small">{s.pasted ? '✍️ Not verified: it was changed after pasting, or the share is too short to check.' : '✍️ Typed by hand, so it can\'t be verified.'}</p>}
                               {f && <p className="small queried">Queried by {f.n} player{f.n === 1 ? '' : 's'}.</p>}
                               {pastes[s.id] ? <pre>{pastes[s.id]}</pre> : <p className="muted small">Nothing was pasted for this result.</p>}
                               {proofs.has(s.id) && <p className="small"><ProofLink scoreId={s.id} className="">📷 See screenshot</ProofLink></p>}
@@ -496,7 +496,7 @@ export default async function LeaguePage({ params, searchParams }) {
                   <form action={nudge} className="waiting row">
                     <input type="hidden" name="league" value={league.id} />
                     <input type="hidden" name="game" value={g.id} />
-                    <span className="muted small grow">Still to play: {waiting.map((m) => m.display_name).join(', ')}</span>
+                    <span className="muted small grow">Still to play: {waiting.map((m) => (m.id === user.id ? 'you' : m.display_name)).join(', ')}</span>
                     {waiting.some((m) => m.id !== user.id) && <Submit className="link remind" aria-label={`Remind players to play ${g.name}`}><span aria-hidden="true">⏰ </span>Remind</Submit>}
                   </form>
                 )}

@@ -69,6 +69,7 @@ export default function TryPaste({ example }) {
       {res && (res.ok ? (
         <div className="try2-card" role="status" ref={card}>
           <p className="try2-game"><span aria-hidden="true">{res.emoji}</span> {res.name}{res.puzzleNo ? ` #${res.puzzleNo}` : ''} · <b>{res.score}</b></p>
+          {!isExample && edited && <p className="try2-note small">✍️ This was typed or changed, so it will show as not verified in your league. Paste it straight from the game to have it verified.</p>}
           {isExample ? (
             <p className="try2-note">That&apos;s an example. Paste your own result to see where you rank today.</p>
           ) : res.isToday === false ? (

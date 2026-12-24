@@ -40,7 +40,9 @@ export default async function Leagues({ searchParams }) {
   );
 
   // Ticked to start with: the games you play, up to the 10-game limit.
-  const preset = new Set(options.filter((g) => mine.has(g.id)).slice(0, 10).map((g) => g.id));
+  // A new player with no games yet starts with Krillion and a few popular ones, rather than an empty list.
+  const STARTERS = ['krillion', 'connections', 'strands', 'mini'];
+  const preset = new Set((mine.size ? options.filter((g) => mine.has(g.id)) : options.filter((g) => STARTERS.includes(g.id))).slice(0, 10).map((g) => g.id));
   return (
     <>
       <h1>Leagues</h1>
@@ -87,7 +89,7 @@ export default async function Leagues({ searchParams }) {
 
       <h2>Join a league</h2>
       <form action={joinLeague} className="card row">
-        <input className="grow" name="code" required placeholder="Paste the invite link a friend sent you" aria-label="Invite link" />
+        <input className="grow" name="code" required placeholder="Paste an invite link" aria-label="Invite link" />
         <Submit>Join</Submit>
       </form>
 

@@ -2,6 +2,7 @@ import { submitScore } from './actions';
 import PasteBox from './PasteBox';
 import Submit from './Submit';
 import ProofScoreForm from './ProofScoreForm';
+import { manualHint } from '@/lib/games';
 
 // The form for posting today's result for one game, used on the Today page and on league pages.
 // `back` is the page to return to afterwards.
@@ -27,12 +28,3 @@ export default function ScoreForm({ g, back = '/' }) {
   );
 }
 
-function manualHint(g) {
-  if (g.type === 'guesses') return `Guesses (1–${g.max}, or X)`;
-  if (g.type === 'time') return 'Time, e.g. 1:23';
-  if (g.type === 'factor') return 'Score, e.g. 14.1';
-  if (g.type === 'par') return 'Score to par, e.g. -3, E or +2';
-  if (g.type === 'points') return `Score (0–${g.max})`;
-  if (g.type === 'stars') return `Stars (0–${g.max}, or X)`;
-  return `Score (${g.unit})`;
-}

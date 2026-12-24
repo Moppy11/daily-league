@@ -8,7 +8,7 @@ import { randomBytes, createHash } from 'node:crypto';
 import { emailEnabled, validEmail, sendEmail, siteUrl, escapeHtml } from '@/lib/email';
 import { q, q1 } from '@/lib/db';
 import { createSession, destroySession, requireUser, userToday, gamesByIds, validZone } from '@/lib/auth';
-import { GAMES, parseManual, expectedPuzzle, puzzleDate, detectGame } from '@/lib/games';
+import { GAMES, parseManual, manualHint, expectedPuzzle, puzzleDate, detectGame } from '@/lib/games';
 import { addDays, todayIn, prettyDate, weekStart, daysBetween } from '@/lib/dates';
 import { notify } from '@/lib/notify';
 import { signFlash } from '@/lib/flash';
@@ -48,7 +48,7 @@ export async function previewResult(text) {
   const isToday = puzzleNo === null || expected === null ? null : Math.abs(puzzleNo - expected) <= 1;
   const rank = isToday === false ? null : await openRank(game.id, score, game.higherBetter, puzzleDate(game, puzzleNo) ?? await userToday()).catch(() => null);
   if (rank) rank.near = rank.near.map((r) => ({ ...r, score: formatScore(game, r.score) }));
-  return { ok: true, id: game.id, name: game.name, emoji: game.emoji, score: formatScore(game, score), puzzleNo, higherBetter: game.higherBetter, isToday, rank };
+  return { ok: true, id: game.id, name: game.name, emoji: game.emoji, score: formatScore(game, score), puzzleNo: game.epoch?.date === '2020-01-01' ? null : puzzleNo, higherBetter: game.higherBetter, isToday, rank };
 }
 
 /* ---------- accounts ---------- */
@@ -137,6 +137,17 @@ export async function login(fd) {
     fail(back, 'Wrong username, email or password.');
   }
   await createSession(user.id);
+  // A result pasted on the front page ("Save my rank") by someone who already has an account is posted now.
+  const paste = String(fd.get('paste') ?? '').slice(0, 2000);
+  const found = paste ? detectGame(paste) : null;
+  if (found) {
+    const me = await q1('select * from users where id = $1', [user.id]);
+    const pf = new FormData();
+    pf.set('game', found.game.id); pf.set('text', paste);
+    pf.set('edited', fd.get('paste_edited') === '0' ? '0' : '1');
+    const saved = await recordScore(me, pf, next);
+    ok(next, `Welcome back! Your ${saved.game.name} ${formatScore(saved.game, saved.score)} is saved and ranked.`);
+  }
   redirect(next);
 }
 
@@ -194,7 +205,8 @@ export async function setEmail(fd) {
   const email = str(fd, 'email').toLowerCase();
   const row = await q1('select pass_hash from users where id = $1', [user.id]);
   if (!validEmail(email)) fail('/settings', 'Enter a valid email address.');
-  if (!(await bcrypt.compare(String(fd.get('password') ?? ''), row.pass_hash))) fail('/settings', 'Wrong password. Your email was not changed.');
+  if (await tooMany(`pw:${user.id}`, 5, 15)) fail('/settings', SLOW_DOWN);
+  if (!(await bcrypt.compare(String(fd.get('password') ?? ''), row.pass_hash))) { await noteAttempt(`pw:${user.id}`); fail('/settings', 'Wrong password. Your email was not changed.'); }
   if (await q1('select 1 from users where lower(email) = $1 and id <> $2', [email, user.id])) fail('/settings', 'Another account already uses that email.');
   await q('update users set email = $1 where id = $2', [email, user.id]);
   ok('/settings', 'Email saved.');
@@ -217,13 +229,16 @@ export async function setUsername(fd) {
   const row = await q1('select pass_hash from users where id = $1', [user.id]);
   if (username === user.username) fail('/settings', 'That is already your username.');
   if (!/^[a-z0-9_]{3,20}$/.test(username)) fail('/settings', 'Username must be 3–20 letters, numbers or underscores.');
-  if (!(await bcrypt.compare(String(fd.get('password') ?? ''), row.pass_hash))) fail('/settings', 'Wrong password. Your username was not changed.');
+  if (await tooMany(`pw:${user.id}`, 5, 15)) fail('/settings', SLOW_DOWN);
+  if (!(await bcrypt.compare(String(fd.get('password') ?? ''), row.pass_hash))) { await noteAttempt(`pw:${user.id}`); fail('/settings', 'Wrong password. Your username was not changed.'); }
   // The site admin dashboard is tied to usernames, so admin names can't be taken or given up here.
   const admins = (process.env.ADMIN_USERNAMES ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
   if (admins.includes(user.username)) fail('/settings', 'Your username opens the admin dashboard. Change ADMIN_USERNAMES in Vercel first, then change it here.');
   if (admins.includes(username)) fail('/settings', 'That username is taken.');
   // Two people taking the same name at the same moment: the second hits the unique index, which means "taken".
-  const res = await q('update users set username = $1 where id = $2 and not exists (select 1 from users where username = $1) returning id', [username, user.id])
+  // A display name that was just the old username follows it.
+  const res = await q(`update users set username = $1, display_name = case when display_name = username then $1 else display_name end
+    where id = $2 and not exists (select 1 from users where username = $1) returning id`, [username, user.id])
     .catch((e) => { if (e.code === '23505') return []; throw e; });
   if (!res.length) fail('/settings', 'That username is taken.');
   revalidatePath('/', 'layout');
@@ -235,7 +250,8 @@ export async function setUsername(fd) {
 export async function createRecoveryCode(_prev, fd) {
   const user = await requireUser();
   const row = await q1('select pass_hash from users where id = $1', [user.id]);
-  if (!(await bcrypt.compare(String(fd?.get('password') ?? ''), row.pass_hash))) return { error: 'Wrong password. No new code was made.' };
+  if (await tooMany(`pw:${user.id}`, 5, 15)) return { error: SLOW_DOWN };
+  if (!(await bcrypt.compare(String(fd?.get('password') ?? ''), row.pass_hash))) { await noteAttempt(`pw:${user.id}`); return { error: 'Wrong password. No new code was made.' }; }
   const code = randomBytes(10).toString('hex').match(/.{4}/g).join('-');
   await q('update users set recovery_hash = $1 where id = $2', [await bcrypt.hash(code, 10), user.id]);
   await notify([user.id], { kind: 'account', link: '/settings', body: 'A new recovery code was made for your account. If that wasn\'t you, change your password now.' });
@@ -277,7 +293,8 @@ export async function setPushPrefs(fd) {
 export async function deleteAccount(fd) {
   const user = await requireUser();
   const row = await q1('select pass_hash from users where id = $1', [user.id]);
-  if (!(await bcrypt.compare(String(fd.get('password') ?? ''), row.pass_hash))) fail('/settings', 'Wrong password. Your account was not deleted.');
+  if (await tooMany(`pw:${user.id}`, 5, 15)) fail('/settings', SLOW_DOWN);
+  if (!(await bcrypt.compare(String(fd.get('password') ?? ''), row.pass_hash))) { await noteAttempt(`pw:${user.id}`); fail('/settings', 'Wrong password. Your account was not deleted.'); }
   // Leagues this player runs pass to their longest-standing other member; empty ones close.
   const owned = await q('select id from leagues where owner_id = $1', [user.id]);
   for (const l of owned) {
@@ -364,18 +381,23 @@ async function recordScore(user, fd, back) {
   let score = null, puzzleNo = null, manual = false, flagged = false;
   if (text && game.parse) {
     const parsed = game.parse(text);
+    const other = !parsed ? detectGame(text) : null;
+    if (other && other.game.id !== game.id) fail(back, `That's a ${other.game.name} result, not ${game.name}. Post it under ${other.game.name}.`);
     if (!parsed) fail(back, `That isn't a complete ${game.name} result. Use the game's Share button and paste everything it copies, unedited.`);
     ({ score, puzzleNo } = parsed);
     // The paste box reports when the pasted text was changed before posting; such results count but are marked.
     if (fd.get('edited') === '1') manual = true;
-    // Games whose share is short enough to type: a bare line with no grid and no link is marked unverified too.
-    if (game.weak && !/https?:\/\//i.test(text) && text.split('\n').filter((l) => l.trim()).length < 3) manual = true;
+    // Games whose share is short enough to type: unless it carries a link to the game itself, or the game's
+    // grid (3+ lines), it is marked unverified too.
+    const host = (() => { try { return new URL(game.url).hostname.replace(/^www\./, ''); } catch { return null; } })();
+    const linked = host && new RegExp(`https?://(?:[a-z0-9-]+\\.)*${host.replace(/\./g, '\\.')}`, 'i').test(text);
+    if (game.weak && !linked && text.split('\n').filter((l) => l.trim()).length < 3) manual = true;
   } else {
     score = parseManual(game, manualInput);
     if (score === null && !String(manualInput ?? '').trim()) fail(back, game.pasteOnly || game.parse
       ? `Paste your ${game.name} result first: tap Share in the game, then paste it in the box.`
       : `Type your ${game.name} score first.`);
-    if (score === null) fail(back, `${game.name} scores look like ${game.hint?.match(/e\.g\. "([^"]+)"/)?.[1] ?? 'the number the game shows'}. Check the number and try again.`);
+    if (score === null) fail(back, `That isn't a ${game.name} score. Type it like this: ${manualHint(game)}.`);
     manual = true;
   }
   // Games with no share text (Kabloom) need their picture with the score, so the league can check it.
@@ -399,7 +421,7 @@ async function recordScore(user, fd, back) {
     date = puzzleDate(game, puzzleNo) ?? today;
     // A week is over once the next one has started: last Sunday's puzzle can't be added on Monday, after the board
     // and the weekly winner have been seen.
-    if (weekStart(date) < weekStart(today)) fail(back, `That's last week's ${game.name}. The week has finished, so it can't be added now.`);
+    if (weekStart(date) < weekStart(today) && date < addDays(today, -1)) fail(back, `That's last week's ${game.name}. The week has finished, so it can't be added now.`);
     // Where the puzzle number can't be worked out, compare with what others posted today.
     if (expected === null) {
       const other = await q1(
@@ -418,7 +440,7 @@ async function recordScore(user, fd, back) {
       'select 1 from scores where user_id = $1 and game_id = $2 and puzzle_no = $3',
       [user.id, id, puzzleNo]
     );
-    if (reused) fail(back, `You've already submitted ${game.name} #${puzzleNo}.`);
+    if (reused) fail(back, `You've already submitted ${game.name} ${game.epoch?.date === '2020-01-01' ? `for ${prettyDate(puzzleDate(game, puzzleNo))}` : `#${puzzleNo}`}.`);   // dated games have no real number
   }
 
   const res = await q(
@@ -444,7 +466,7 @@ async function recordScore(user, fd, back) {
   for (const [leagueId, ids] of Object.entries(byLeague)) {
     await notify(ids, {
       kind: 'score', link: `/leagues/${leagueId}`,
-      body: `${user.display_name} posted ${game.name}: ${formatScore(game, score)}${manual ? (text ? ' (edited after pasting)' : ' (entered by hand)') : ''}`,
+      body: `${user.display_name} posted ${game.name}: ${formatScore(game, score)}${manual ? (text ? ' (not verified)' : ' (entered by hand)') : ''}`,
     });
   }
   // Personal bests and worsts, and league records: pop-ups (a failure here never loses the saved result).
@@ -883,8 +905,13 @@ export async function inviteFriend(fd) {
   if (!friends) fail(`/leagues/${id}`, 'You can only invite friends directly. Share the invite link instead.');
   const already = await q1('select 1 from league_members where league_id = $1 and user_id = $2', [id, friendId]);
   // Only a new invite notifies: inviting again while one is waiting doesn't buzz them again.
+  if (league.is_open) fail(`/leagues/${id}`, 'The open league fills up by itself, so there are no invites to it.');
+  // The admin's invite replaces a member's pending one, so it can let back in someone the admin removed.
   const fresh = !already && (await q(
-    'insert into league_invites (league_id, user_id, invited_by) values ($1, $2, $3) on conflict do nothing returning 1',
+    `insert into league_invites (league_id, user_id, invited_by) values ($1, $2, $3)
+     on conflict (league_id, user_id) do update set invited_by = excluded.invited_by
+       where excluded.invited_by = (select owner_id from leagues where id = $1) and league_invites.invited_by <> excluded.invited_by
+     returning 1`,
     [id, friendId, user.id])).length;
   if (fresh) await notify([friendId], { kind: 'invite', link: '/', body: `${user.display_name} invited you to ${league.name}` });
   ok(`/leagues/${id}`, 'Invite sent.');
@@ -893,14 +920,14 @@ export async function inviteFriend(fd) {
 export async function respondInvite(fd) {
   const user = await requireUser();
   const id = Number(fd.get('league'));
-  const invite = await q1(
-    `delete from league_invites i where league_id = $1 and user_id = $2
-     returning league_id, invited_by = (select owner_id from leagues where id = $1) as from_admin`, [id, user.id]);
+  const pending = await q1(
+    `select invited_by = (select owner_id from leagues where id = $1) as from_admin from league_invites where league_id = $1 and user_id = $2`, [id, user.id]);
+  if (pending && str(fd, 'answer') === 'accept' && !pending.from_admin && await banned(id, user.id)) {
+    fail('/', "The admin removed you from that league, so only the admin can invite you back.");   // the invite stays
+  }
+  const invite = await q1('delete from league_invites where league_id = $1 and user_id = $2 returning league_id', [id, user.id]);
   if (invite && str(fd, 'answer') === 'accept') {
-    if (await banned(id, user.id)) {
-      if (!invite.from_admin) fail('/', "The admin removed you from that league, so only the admin can invite you back.");
-      await q('delete from league_bans where league_id = $1 and user_id = $2', [id, user.id]);
-    }
+    await q('delete from league_bans where league_id = $1 and user_id = $2', [id, user.id]);   // an admin invite lifts a removal
     await q('insert into league_members (league_id, user_id, joined_on) values ($1, $2, $3) on conflict do nothing', [id, user.id, await userToday()]);
     const league = await q1('select name, owner_id from leagues where id = $1', [id]);
     if (league) await notify([league.owner_id], { kind: 'join', link: `/leagues/${id}`, body: `${user.display_name} joined ${league.name}` });
@@ -1048,7 +1075,7 @@ export async function addProof(fd) {
   // Screenshots are kept for a month, except the ones a game requires (Kabloom), which are its only record.
   const required = GAMES.filter((g) => g.proofRequired).map((g) => g.id);
   await q(`delete from proofs p using scores s where s.id = p.score_id and p.created_at < now() - interval '30 days'
-           and not (s.game_id = any($1::text[]))`, [required]);
+           and not (s.game_id = any($1::text[])) and not exists (select 1 from score_flags f where f.score_id = s.id)`, [required]);
   return { ok: true };
 }
 

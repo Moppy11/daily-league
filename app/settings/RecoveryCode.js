@@ -18,7 +18,7 @@ export default function RecoveryCode({ hasCode }) {
       )}
       {!state?.code && <input type="password" name="password" required autoComplete="current-password" placeholder="Your current password" aria-label="Current password" />}
       {state?.error && <p className="flash err small" role="alert">{state.error}</p>}
-      <button className="btn" disabled={pending}>{hasCode || state?.code ? 'Make a new code' : 'Create recovery code'}</button>
+      {!state?.code && <button className="btn" disabled={pending}>{hasCode ? 'Make a new code' : 'Create recovery code'}</button>}
     </form>
   );
 }

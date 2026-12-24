@@ -8,7 +8,7 @@ export function useDialog(ref, onEscape, active = true) {
     if (!active || !ref.current) return;
     const box = ref.current;
     const prev = document.activeElement;
-    const focusables = () => [...box.querySelectorAll('a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])')];
+    const focusables = () => [...box.querySelectorAll('a[href], button:not([disabled]), input:not([type="hidden"]), select, textarea, [tabindex]:not([tabindex="-1"])')];
     (box.querySelector('[data-autofocus]') ?? focusables()[0])?.focus();
     const onKey = (e) => {
       if (e.key === 'Escape') {

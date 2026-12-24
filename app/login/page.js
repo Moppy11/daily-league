@@ -5,6 +5,7 @@ import { safePath } from '@/lib/safepath';
 import { login } from '../actions';
 import Flash from '../Flash';
 import Submit from '../Submit';
+import SignupPaste from '../SignupPaste';
 
 export const metadata = { title: 'Log in' };
 
@@ -17,6 +18,7 @@ export default async function Page({ searchParams }) {
       <h1>Log in</h1>
       <Flash sp={sp} />
       <form action={login} className="stack">
+        <SignupPaste />
         <input type="hidden" name="next" value={next} />
         <label>Username or email
           <input name="username" required autoCapitalize="none" autoComplete="username" />
