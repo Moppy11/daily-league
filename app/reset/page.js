@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { resetPassword } from '../actions';
-import { Flash } from '../ui';
+import Flash from '../Flash';
 import Submit from '../Submit';
 
 export default async function Reset({ searchParams }) {

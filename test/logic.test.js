@@ -22,7 +22,7 @@ test('share text parsers', () => {
   assert.equal(puzzleDate(builtin('mini'), 2506), '2026-11-11');
   assert.deepEqual(p('nerdle', 'nerdlegame 1034 4/6\n\n⬛🟪'), { puzzleNo: 1034, score: 4 });
   assert.deepEqual(p('quordle', 'Daily Quordle 1023\n4️⃣5️⃣\n🟥7️⃣\nm-w.com/games/quordle/'), { puzzleNo: 1023, score: 26 });
-  assert.deepEqual(p('globle', '🌎 Nov 12, 2026 🌍\n🔥 3 | Avg. Guesses: 6\n🟨🟧🟥🟩 = 4\n\nhttps://globle-game.com'), { puzzleNo: null, score: 4 });
+  assert.deepEqual(p('globle', '🌎 Nov 12, 2026 🌍\n🔥 3 | Avg. Guesses: 6\n🟨🟧🟥🟩 = 4\n\nhttps://globle-game.com'), { puzzleNo: 2507, score: 4 });   // Globle's date is its puzzle
   assert.deepEqual(p('travle', '#travle #700 +2\n✅🟧✅'), { puzzleNo: 700, score: 2 });
   assert.deepEqual(p('travle', '#travle #700 +0 (Perfect)'), { puzzleNo: 700, score: 0 });
   assert.deepEqual(p('guessthegame', '#GuessTheGame #900\n\n🎮 🟥 🟨 🟩 ⬜ ⬜ ⬜'), { puzzleNo: 900, score: 3 });

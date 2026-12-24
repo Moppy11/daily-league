@@ -4,7 +4,7 @@ import { getUser } from '@/lib/auth';
 import { safePath } from '@/lib/safepath';
 import { q1 } from '@/lib/db';
 import { signup } from '../actions';
-import { Flash } from '../ui';
+import Flash from '../Flash';
 import Submit from '../Submit';
 import SignupPaste from '../SignupPaste';
 

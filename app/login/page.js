@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { getUser } from '@/lib/auth';
 import { safePath } from '@/lib/safepath';
 import { login } from '../actions';
-import { Flash } from '../ui';
+import Flash from '../Flash';
 import Submit from '../Submit';
 
 export default async function Page({ searchParams }) {

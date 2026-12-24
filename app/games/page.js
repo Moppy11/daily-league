@@ -3,7 +3,7 @@ import { requireUser } from '@/lib/auth';
 import { GAMES, customToGame } from '@/lib/games';
 import { NOT_REMOVED } from '@/lib/league';
 import { toggleGame, createCustomGame } from '../actions';
-import { Flash } from '../ui';
+import Flash from '../Flash';
 import Submit from '../Submit';
 
 export default async function GamesPage({ searchParams }) {

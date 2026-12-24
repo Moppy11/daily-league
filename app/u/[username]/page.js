@@ -9,7 +9,7 @@ import { weeklyWinners } from '@/lib/records';
 import { setVisibility, createDuel, blockUser, unblockUser } from '../../actions';
 import { earnedBadges } from '@/lib/badges';
 import { GAMES } from '@/lib/games';
-import { Flash } from '../../ui';
+import Flash from '../../Flash';
 import CopyLink from '../../CopyLink';
 import FriendButton from '../../FriendButton';
 import Submit from '../../Submit';
@@ -159,7 +159,11 @@ export default async function Profile({ params, searchParams }) {
     if (!l) continue;
     myLeagues.push(l);
     const won = weeklyWinners(l.scores, l.games, l.members, weekStart(today), l.opts.win).filter((w) => w.winners.some((u) => u.id === person.id)).length;
-    if (won) weekWins.push({ name: l.league.name, won });
+    // A private league's name is only shown to people in it.
+    const shown = l.league.is_public || l.league.is_open || (viewer && l.members.some((m) => m.id === viewer.id));
+    const name = shown ? l.league.name : 'private leagues';
+    const same = weekWins.find((w) => w.name === name && !shown);
+    if (won && same) same.won += won; else if (won) weekWins.push({ name, won });
   }
   const totalWeekWins = weekWins.reduce((a, w) => a + w.won, 0);
   const laughs = await q1(

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { requestReset } from '../actions';
 import { emailEnabled } from '@/lib/email';
-import { Flash } from '../ui';
+import Flash from '../Flash';
 import Submit from '../Submit';
 
 export default async function Forgot({ searchParams }) {

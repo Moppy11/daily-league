@@ -7,7 +7,7 @@ import { weekStart } from '@/lib/dates';
 import { GAMES } from '@/lib/games';
 import { ago } from '@/lib/dates';
 import { postMessage, requestGame, decideRequest, reportMessage, deleteMessage } from '../../../actions';
-import { Flash } from '../../../ui';
+import Flash from '../../../Flash';
 import Submit from '../../../Submit';
 import AutoRefresh from '../../../AutoRefresh';
 

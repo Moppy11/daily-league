@@ -13,6 +13,7 @@ export default function TryPaste({ example }) {
   const [res, setRes] = useState(null);
   const [busy, setBusy] = useState(false);
   const [isExample, setIsExample] = useState(false);
+  const [snap, setSnap] = useState(null);   // the text as it was last pasted, so typed or edited results are marked
   const [canRead, setCanRead] = useState(false);
   const [ctaVisible, setCtaVisible] = useState(true);
   const cta = useRef(null);
@@ -35,12 +36,13 @@ export default function TryPaste({ example }) {
     try {
       const value = await navigator.clipboard.readText();
       if (!value.trim()) return;
-      setText(value); check(value, false);
+      setText(value); setSnap(value); check(value, false);
     } catch { setCanRead(false); }   // refused: long-press paste into the box still works
   }
 
   const savable = res?.ok && !isExample && res.isToday !== false;
-  const keep = () => { try { sessionStorage.setItem('dl-paste', text); } catch {} };
+  const edited = snap === null || snap.trim() !== text.trim();
+  const keep = () => { try { sessionStorage.setItem('dl-paste', text); sessionStorage.setItem('dl-paste-edited', edited ? '1' : '0'); } catch {} };
 
   // A bar fixed to the bottom of the screen with the save button, shown once the one in the card is scrolled past.
   useEffect(() => {
@@ -56,7 +58,7 @@ export default function TryPaste({ example }) {
     <div className={`try2${res ? ' has-res' : ''}`}>
       <textarea rows={3} value={text}
         onChange={(e) => { setText(e.target.value); setRes(null); setIsExample(false); }}
-        onPaste={(e) => { const v = e.clipboardData?.getData('text'); if (v) setTimeout(() => check(e.target.value, false)); }}
+        onPaste={(e) => { const v = e.clipboardData?.getData('text'); if (v) setTimeout(() => { setSnap(e.target.value); check(e.target.value, false); }); }}
         placeholder={'Paste your Krillion here\n(tap Share in Krillion first)'} aria-label="Paste a game result" spellCheck={false} />
       <div className="try2-actions">
         {canRead && <button className="btn primary" onClick={pasteFromClipboard} disabled={busy}>📋 Paste</button>}

@@ -4,7 +4,7 @@ import { requireUser, userToday, gamesByIds } from '@/lib/auth';
 import { duelScore } from '@/lib/duels';
 import { addDays, prettyDate } from '@/lib/dates';
 import { acceptDuel, declineDuel } from '../actions';
-import { Flash } from '../ui';
+import Flash from '../Flash';
 
 export default async function Duels({ searchParams }) {
   const sp = await searchParams;

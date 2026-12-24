@@ -4,7 +4,7 @@ import { requireUser, gamesByIds } from '@/lib/auth';
 import { GAMES } from '@/lib/games';
 import { createLeague, joinLeague, joinPublic } from '../actions';
 import { globalTableOn } from '@/lib/features';
-import { Flash } from '../ui';
+import Flash from '../Flash';
 import Submit from '../Submit';
 
 export default async function Leagues({ searchParams }) {

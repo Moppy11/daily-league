@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { q, q1 } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { deleteAccount, unblockUser, setEmail, setDisplayName, setUsername, setPushPrefs } from '../actions';
-import { Flash } from '../ui';
+import Flash from '../Flash';
 import Submit from '../Submit';
 import RecoveryCode from './RecoveryCode';
 import PushToggle from './PushToggle';

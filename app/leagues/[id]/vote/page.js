@@ -6,7 +6,7 @@ import { GAMES } from '@/lib/games';
 import { addDays, prettyDate } from '@/lib/dates';
 import { openBallotWeek, ballot, pendingTie, NO_LIMIT, MAX_GAMES } from '@/lib/votes';
 import { castVote, nominateGame, settleTie, overrideVote } from '../../../actions';
-import { Flash } from '../../../ui';
+import Flash from '../../../Flash';
 import Submit from '../../../Submit';
 
 export const metadata = { title: 'Games vote' };

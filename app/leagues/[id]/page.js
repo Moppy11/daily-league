@@ -12,7 +12,8 @@ import { openBallotWeek } from '@/lib/votes';
 import { loadLeague, ensureRecap } from '@/lib/league';
 import { standings, withPositions, rankDay, POINTS, OPEN_POINTS } from '@/lib/points';
 import { inviteFriend, leaveLeague, setLeagueGames, nudge, manageMember, queryScore, keepScore, removeScore, lastScore, restoreScore, laughRecord } from '../../actions';
-import { Flash, Medal, Avatar, avatarColours } from '../../ui';
+import { Medal, Avatar, avatarColours } from '../../ui';
+import Flash from '../../Flash';
 import CopyLink from '../../CopyLink';
 import Submit from '../../Submit';
 import ProofLink from '../../ProofLink';
@@ -25,19 +26,23 @@ export default async function LeaguePage({ params, searchParams }) {
   const { id } = await params;
   const sp = await searchParams;
   const user = await requireUser(`/leagues/${id}`);
-  const data = /^\d+$/.test(id) ? await loadLeague(Number(id), await userToday()) : null;
+  // Members only: check before loading, so a non-member neither sees the league's name nor sets off its
+  // vote and practice-player updates.
+  const member = /^\d+$/.test(id) && await q1(
+    'select 1 from league_members where league_id = $1 and user_id = $2', [Number(id), user.id]);
+  if (!member) return <section className="card narrow"><h1>League not found</h1><p>Either it doesn&apos;t exist or you&apos;re not in it. If a friend runs it, ask them for the invite link.</p></section>;
+  const data = await loadLeague(Number(id), await userToday());
   if (!data) notFound();
   const { league, members, games, liveGames, plan, scores, weights, opts, penalties, thisWeekHandicap, autoNow, formNow, hcapGames, hcapShare, hcapWeekGames, overrides } = data;
   const pts = league.is_open ? OPEN_POINTS : POINTS;   // the open league scores 125 down to 1
-  if (!members.some((m) => m.id === user.id)) {
-    return <section className="card narrow"><h1>{league.name}</h1><p>You&apos;re not a member of this league. Ask a member for the invite link.</p></section>;
-  }
+
 
   const today = await userToday();
   const thisWeek = weekStart(today);
   const pct = `${Math.round(strengthFor(thisWeek) * 100)}%`;          // the handicap's strength this week
   // From 30 Nov 2026 the handicap averages points per game; before that, per day.
-  const perGame = Object.values(formNow)[0]?.mode === 'game';
+  // A league with no form data yet follows the date rule, so the explainer never mixes the two wordings.
+  const perGame = (Object.values(formNow)[0]?.mode ?? (thisWeek >= '2026-11-30' ? 'game' : 'day')) === 'game';
   const avg = (f) => (perGame ? f.perGame : f.perDay);
   const per = perGame ? 'a game' : 'a day';
   // The bar everyone is measured against: the lowest average among regulars (5+ days) from 30 Nov, as the
@@ -76,6 +81,8 @@ export default async function LeaguePage({ params, searchParams }) {
   const decides = (league.handicap_on && league.winner_table === 'handicap') ? 'handicap' : 'week';
   const table = withPositions(standings(inView, games, members, rule));
   // Where everyone stood before today's results, for the up and down arrows.
+  // Before the first results of the period everyone is level on 0, so no arrows (otherwise all but one show ▼).
+  const startedBefore = inView.some((s) => s.play_date < today);
   const before = Object.fromEntries(withPositions(standings(inView.filter((s) => s.play_date < today), games, members, rule)).map((r) => [r.user.id, r.pos]));
   const anyToday = inView.some((s) => s.play_date === today);
   const todayRows = standings(scores.filter((s) => s.play_date === today), games, members, opts.all);
@@ -283,7 +290,7 @@ export default async function LeaguePage({ params, searchParams }) {
                   <tr key={r.user.id} className={r.user.id === user.id ? 'me' : ''}>
                     <td className="pos-cell">
                       {r.pos}
-                      {anyToday && before[r.user.id] !== r.pos && (
+                      {anyToday && startedBefore && before[r.user.id] !== undefined && before[r.user.id] !== r.pos && (
                         before[r.user.id] > r.pos
                           ? <span className="move up" title={`Up ${before[r.user.id] - r.pos} today`}>▲</span>
                           : <span className="move down" title={`Down ${r.pos - before[r.user.id]} today`}>▼</span>
@@ -324,7 +331,7 @@ export default async function LeaguePage({ params, searchParams }) {
                 <p>So every week is winnable, not just for the best player. The better you usually score, the further behind you start.</p>
                 <ol>
                   <li>Every Monday, each player&apos;s <b>average points {perGame ? 'per game' : 'per day'}</b> is worked out from the {perGame ? '3' : '4'} weeks before, so it follows recent form (2 days played is enough).{perGame ? ' Per game, so skipping a game or two never lowers it.' : thisWeek < '2026-11-30' ? <> <b>From Mon 30 Nov it&apos;s per game, over the last 3 weeks</b>, so skipping a game or two won&apos;t lower it.</> : null}</li>
-                  <li>{thisWeek >= '2026-11-30' ? <>Of the regulars (<b>5+ days played</b> in those 3 weeks), whoever</> : 'Whoever'} averages the fewest points starts the week on <b>0</b>.{thisWeek >= '2026-11-30' ? ' Anyone who has barely played starts on 0 too, without setting the bar for everyone else.' : ''}</li>
+                  <li>{perGame ? <>Of the regulars (<b>5+ days played</b> in those 3 weeks), whoever</> : 'Whoever'} averages the fewest points starts the week on <b>0</b>.{thisWeek >= '2026-11-30' ? ' Anyone who has barely played starts on 0 too, without setting the bar for everyone else.' : ''}</li>
                   <li>Everyone else starts <b>behind</b>: {pct} of the extra points they&apos;d usually score in a week compared with them{perGame ? (hcapShare != null
                       ? <> (the gap {per} × {hcapGames.toFixed(1)} games a day × 7: players here usually post {Math.round(hcapShare * 100)}% of the games, and {Number(hcapWeekGames.toFixed(1))} count this week)</>
                       : <> (the gap {per} × the {hcapGames.toFixed(1)} games a day this league&apos;s players usually post × 7)</>) : null}.

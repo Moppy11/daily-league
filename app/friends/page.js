@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { q } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { respondFriend, removeFriend } from '../actions';
-import { Flash } from '../ui';
+import Flash from '../Flash';
 import CopyLink from '../CopyLink';
 import FriendButton from '../FriendButton';
 import Submit from '../Submit';

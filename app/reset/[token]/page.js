@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { createHash } from 'node:crypto';
 import { q1 } from '@/lib/db';
 import { resetWithLink } from '../../actions';
-import { Flash } from '../../ui';
+import Flash from '../../Flash';
 import Submit from '../../Submit';
 
 export default async function ResetLink({ params, searchParams }) {

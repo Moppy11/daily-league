@@ -7,7 +7,7 @@ import ThemeToggle from './ThemeToggle';
 import TzSync from './TzSync';
 import { siteOrigin } from '@/lib/site';
 import Nav from './Nav';
-import { Analytics } from '@vercel/analytics/next';
+import SiteAnalytics from './SiteAnalytics';
 import AlertWatcher from './AlertWatcher';
 import Moments from './Moments';
 import { unseenMoments } from '@/lib/moments';
@@ -55,7 +55,7 @@ export default async function RootLayout({ children }) {
       </head>
       <body>
         {/* Page-view counts (no cookies, no personal data), so we can see which pages people reach and leave from. */}
-        <Analytics />
+        <SiteAnalytics />
         <TzSync />
         {user && <AlertWatcher />}
         {moments.length > 0 && <Moments moments={moments} me={user.id} />}
