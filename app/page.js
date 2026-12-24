@@ -97,7 +97,8 @@ export default async function Home({ searchParams }) {
     const rows = top.some((r) => r.user.id === user.id) ? top : [...top.slice(0, 2), me];
     const colours = avatarColours(l.members);
     return {
-      id: l.league.id, name: l.league.name, pos: lead.total <= 0 && me.total === lead.total ? 'Level' : ordinal(me.pos),   // nobody has scored: no "1st" total: me.total, line,
+      // Nobody has scored yet: "Level" rather than a "1st" everyone shares.
+      id: l.league.id, name: l.league.name, pos: lead.total <= 0 && me.total === lead.total ? 'Level' : ordinal(me.pos), total: me.total, line,
       left: Object.keys(l.liveGames).filter((id) => !done[id]).length, // this league's games still to post today
       max: Math.max(1, ...table.map((r) => r.total)),
       rows: rows.map((r) => ({ id: r.user.id, name: r.user.display_name, total: r.total, me: r.user.id === user.id, colour: colours[r.user.id] })),
