@@ -2,8 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { q, q1 } from '@/lib/db';
 import { requireUser, userToday, gamesByIds } from '@/lib/auth';
-import { GAMES, formatScore, formatAvg, gridOf } from '@/lib/games';
-import { REACTIONS } from '@/lib/reactions';
+import { GAMES, formatScore, formatAvg } from '@/lib/games';
 import { addDays, isDate, weekStart, weekLabel, prettyDate } from '@/lib/dates';
 import { strengthFor, STRENGTH, STRENGTH_FROM, BASELINE_DAYS, BASELINE_FROM } from '@/lib/handicap';
 import { weeklyWinners, weeklyWinCounts, leagueRecords, weekRecap, bestWorstLabels } from '@/lib/records';
@@ -12,7 +11,7 @@ import { recentRecords } from '@/lib/moments';
 import { openBallotWeek } from '@/lib/votes';
 import { loadLeague, ensureRecap } from '@/lib/league';
 import { standings, withPositions, rankDay, POINTS, OPEN_POINTS } from '@/lib/points';
-import { react, inviteFriend, leaveLeague, setLeagueGames, nudge, manageMember, queryScore, keepScore, removeScore, lastScore, restoreScore, laughRecord } from '../../actions';
+import { inviteFriend, leaveLeague, setLeagueGames, nudge, manageMember, queryScore, keepScore, removeScore, lastScore, restoreScore, laughRecord } from '../../actions';
 import { Medal, Avatar, avatarColours } from '../../ui';
 import Flash from '../../Flash';
 import CopyLink from '../../CopyLink';
@@ -121,17 +120,13 @@ export default async function LeaguePage({ params, searchParams }) {
   // ---- Results for the chosen day, game by game ----
   const dayScores = scores.filter((s) => s.play_date === date);
   const ids = dayScores.map((s) => s.id);
-  const [pasteRows, flagRows, proofRows, reactRows] = ids.length
+  const [pasteRows, flagRows, proofRows] = ids.length
     ? await Promise.all([
         q('select id, raw from scores where id = any($1) and raw is not null', [ids]),
         q(`select score_id, count(*) as n, bool_or(user_id = $3) as mine from score_flags where league_id = $2 and score_id = any($1) group by score_id`, [ids, league.id, user.id]),
         q('select score_id from proofs where score_id = any($1)', [ids]),
-        q(`select score_id, emoji, count(*)::int as n, bool_or(user_id = $2) as mine, string_agg(u.display_name, ', ' order by r.user_id) as who
-           from reactions r join users u on u.id = r.user_id where score_id = any($1) group by score_id, emoji`, [ids, user.id]),
       ])
-    : [[], [], [], []];
-  const reacts = {};
-  for (const r of reactRows) (reacts[r.score_id] ??= {})[r.emoji] = r;
+    : [[], [], []];
   const pastes = Object.fromEntries(pasteRows.map((r) => [r.id, r.raw]));
   const flags = Object.fromEntries(flagRows.map((f) => [f.score_id, f]));
   const proofs = new Set(proofRows.map((r) => r.score_id));
@@ -471,21 +466,6 @@ export default async function LeaguePage({ params, searchParams }) {
                             </div>
                           </details>
                         </span>
-                        {gridOf(pastes[s.id]) && <pre className="board-grid" aria-hidden="true">{gridOf(pastes[s.id])}</pre>}
-                        {!league.is_open && <form action={react} className="reacts">
-                          <input type="hidden" name="score" value={s.id} />
-                          <input type="hidden" name="back" value={href({})} />
-                          {REACTIONS.map((e) => {
-                            const r = reacts[s.id]?.[e];
-                            return (
-                              <button key={e} name="emoji" value={e} className={'react' + (r?.mine ? ' on' : '') + (r ? '' : ' empty')}
-                                aria-pressed={!!r?.mine} title={r ? r.who : 'React'}
-                                aria-label={`React ${e} to ${byId[s.user_id].display_name}'s result${r ? `, ${r.n} so far` : ''}`}>
-                                <span aria-hidden="true">{e}</span>{r && <small>{r.n}</small>}
-                              </button>
-                            );
-                          })}
-                        </form>}
                       </li>
                     );
                   })}
