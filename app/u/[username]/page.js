@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { q, q1 } from '@/lib/db';
 import Link from 'next/link';
-import { getUser, userToday, gamesByIds, canSeeStats, relationship, validZone } from '@/lib/auth';
+import { getUser, userToday, gamesByIds, canSeeStats, relationship, validZone, canSee } from '@/lib/auth';
 import { formatScore, formatAvg } from '@/lib/games';
 import { addDays, prettyDate, weekStart } from '@/lib/dates';
 import { loadLeague } from '@/lib/league';
@@ -57,6 +57,7 @@ export default async function Profile({ params, searchParams }) {
   if (!person) notFound();
   const self = viewer?.id === person.id;
   const rel = viewer ? await relationship(viewer.id, person.id) : 'none';
+  const canDuel = !!viewer && viewer.id !== person.id && (rel === 'friends' || await canSee(viewer.id, person.id));
   const back = `/u/${person.username}`;
   const blocked = viewer && !self ? !!(await q1('select 1 from blocks where user_id = $1 and blocked_id = $2', [viewer.id, person.id])) : false;
   const head = (streak) => (
@@ -80,7 +81,7 @@ export default async function Profile({ params, searchParams }) {
           </form>
         )}
       </div>
-      {rel === 'friends' && (
+      {canDuel && (
         <details className="card duel-form">
           <summary>⚔️ Challenge {person.display_name} to a duel</summary>
           <form action={createDuel} className="row">
@@ -103,7 +104,9 @@ export default async function Profile({ params, searchParams }) {
         <section className="card empty">
           <p>🔒 {person.stats_visibility === 'private'
             ? `${person.display_name} keeps their stats private.`
-            : `${person.display_name}'s stats are only visible to friends.`}</p>
+            : person.stats_visibility === 'mates'
+              ? `${person.display_name}'s stats are only visible to friends and league-mates.`
+              : `${person.display_name}'s stats are only visible to friends.`}</p>
           {!viewer && <p className="muted">Already playing? <Link href={`/login?next=${encodeURIComponent(back)}`}>Log in</Link></p>}
         </section>
       </>
@@ -175,7 +178,9 @@ export default async function Profile({ params, searchParams }) {
   const laughs = await q1(
     `select coalesce(max(n), 0)::int as n from (select count(*) as n from record_events e join record_laughs l on l.event_id = e.id
      where e.user_id = $1 and e.kind = 'worst' group by e.id) x`, [person.id]);
-  const badges = earnedBadges(person.id, scores, myLeagues, totalWeekWins, { today, maxLaughs: laughs.n }).sort((x, y) => y.earned - x.earned); // earned first
+  // Earned first, then the ones closest to done.
+  const near = (b) => (b.progress ? b.progress[0] / b.progress[1] : 0);
+  const badges = earnedBadges(person.id, scores, myLeagues, totalWeekWins, { today, maxLaughs: laughs.n }).sort((x, y) => y.earned - x.earned || near(y) - near(x));
   const got = badges.filter((b) => b.earned);
 
   return (
@@ -195,7 +200,7 @@ export default async function Profile({ params, searchParams }) {
       <div className="badges">
         {badges.map((b) => (
           <span key={b.id} className={'badge-chip' + (b.earned ? '' : ' locked')} title={b.desc}>
-            <span aria-hidden="true">{b.earned ? b.emoji : '🔒'}</span> {b.name}<span className="sr-only">{b.earned ? ' (earned)' : ' (locked)'}</span>
+            <span aria-hidden="true">{b.earned ? b.emoji : '🔒'}</span> {b.name}{b.progress && <b className="badge-progress"> {Math.min(b.progress[0], b.progress[1] - 1)}/{b.progress[1]}</b>}<span className="sr-only">{b.earned ? ' (earned)' : ' (locked)'}</span>
             <small>{b.desc}</small>
           </span>
         ))}
@@ -269,6 +274,7 @@ export default async function Profile({ params, searchParams }) {
           <label className="grow">Who can see your stats page
             <select name="visibility" defaultValue={person.stats_visibility}>
               <option value="public">Anyone with the link</option>
+              <option value="mates">Friends and league-mates</option>
               <option value="friends">Friends only</option>
               <option value="private">Only me</option>
             </select>

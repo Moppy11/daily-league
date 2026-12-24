@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { q, q1 } from '@/lib/db';
 import { requireUser, userToday, gamesByIds } from '@/lib/auth';
-import { GAMES, formatScore, formatAvg } from '@/lib/games';
+import { GAMES, formatScore, formatAvg, gridOf } from '@/lib/games';
+import { REACTIONS } from '@/lib/reactions';
 import { addDays, isDate, weekStart, weekLabel, prettyDate } from '@/lib/dates';
 import { strengthFor, STRENGTH, STRENGTH_FROM, BASELINE_DAYS, BASELINE_FROM } from '@/lib/handicap';
 import { weeklyWinners, weeklyWinCounts, leagueRecords, weekRecap, bestWorstLabels } from '@/lib/records';
@@ -11,7 +12,7 @@ import { recentRecords } from '@/lib/moments';
 import { openBallotWeek } from '@/lib/votes';
 import { loadLeague, ensureRecap } from '@/lib/league';
 import { standings, withPositions, rankDay, POINTS, OPEN_POINTS } from '@/lib/points';
-import { inviteFriend, leaveLeague, setLeagueGames, nudge, manageMember, queryScore, keepScore, removeScore, lastScore, restoreScore, laughRecord } from '../../actions';
+import { react, inviteFriend, leaveLeague, setLeagueGames, nudge, manageMember, queryScore, keepScore, removeScore, lastScore, restoreScore, laughRecord } from '../../actions';
 import { Medal, Avatar, avatarColours } from '../../ui';
 import Flash from '../../Flash';
 import CopyLink from '../../CopyLink';
@@ -64,7 +65,7 @@ export default async function LeaguePage({ params, searchParams }) {
   };
   const sum = (gap) => perGame ? `${gap.toFixed(1)} more a game × ${hcapGames.toFixed(1)} games a day × 7 days × ${pct}` : `${gap.toFixed(1)} more a day × 7 days × ${pct}`;
   await ensureRecap(data, thisWeek);
-  const view = sp.view === 'all' ? 'all' : sp.view === 'handicap' && data.league.handicap_on ? 'handicap' : 'week';
+  const view = sp.view === 'all' ? 'all' : sp.view === 'month' ? 'month' : sp.view === 'handicap' && data.league.handicap_on ? 'handicap' : 'week';
   const date = isDate(sp.date) && sp.date <= today ? sp.date : today;
   const gameList = Object.values(liveGames).sort((a, b) => a.name.localeCompare(b.name));
   // Changes the admin made today that take effect tomorrow.
@@ -86,8 +87,9 @@ export default async function LeaguePage({ params, searchParams }) {
   };
 
   // ---- The league table ----
-  const inView = view === 'all' ? scores : scores.filter((s) => s.play_date >= thisWeek);
-  const rule = view === 'all' ? opts.all : view === 'handicap' ? opts.hcapNow : opts.week;
+  const monthStart = today.slice(0, 8) + '01';
+  const inView = view === 'all' ? scores : view === 'month' ? scores.filter((s) => s.play_date >= monthStart) : scores.filter((s) => s.play_date >= thisWeek);
+  const rule = view === 'all' || view === 'month' ? opts.all : view === 'handicap' ? opts.hcapNow : opts.week;
   const decides = (league.handicap_on && league.winner_table === 'handicap') ? 'handicap' : 'week';
   const table = withPositions(standings(inView, games, members, rule));
   // Where everyone stood before today's results, for the up and down arrows.
@@ -119,13 +121,17 @@ export default async function LeaguePage({ params, searchParams }) {
   // ---- Results for the chosen day, game by game ----
   const dayScores = scores.filter((s) => s.play_date === date);
   const ids = dayScores.map((s) => s.id);
-  const [pasteRows, flagRows, proofRows] = ids.length
+  const [pasteRows, flagRows, proofRows, reactRows] = ids.length
     ? await Promise.all([
         q('select id, raw from scores where id = any($1) and raw is not null', [ids]),
         q(`select score_id, count(*) as n, bool_or(user_id = $3) as mine from score_flags where league_id = $2 and score_id = any($1) group by score_id`, [ids, league.id, user.id]),
         q('select score_id from proofs where score_id = any($1)', [ids]),
+        q(`select score_id, emoji, count(*)::int as n, bool_or(user_id = $2) as mine, string_agg(u.display_name, ', ' order by r.user_id) as who
+           from reactions r join users u on u.id = r.user_id where score_id = any($1) group by score_id, emoji`, [ids, user.id]),
       ])
-    : [[], [], []];
+    : [[], [], [], []];
+  const reacts = {};
+  for (const r of reactRows) (reacts[r.score_id] ??= {})[r.emoji] = r;
   const pastes = Object.fromEntries(pasteRows.map((r) => [r.id, r.raw]));
   const flags = Object.fromEntries(flagRows.map((f) => [f.score_id, f]));
   const proofs = new Set(proofRows.map((r) => r.score_id));
@@ -145,7 +151,7 @@ export default async function LeaguePage({ params, searchParams }) {
   const admin = byId[league.owner_id];
   const [unseenRow, friends] = await Promise.all([
     q(`select count(*) as n from league_messages m join league_members lm on lm.league_id = m.league_id and lm.user_id = $2
-       where m.league_id = $1 and m.id > lm.chat_seen_id and m.user_id <> $2`, [league.id, user.id]),
+       where m.league_id = $1 and m.id > lm.chat_seen_id and m.user_id <> $2 and m.kind not in ('result', 'badge')`, [league.id, user.id]),
     q(`select u.id, u.display_name from friendships f
        join users u on u.id = case when f.user_id = $1 then f.friend_id else f.user_id end
        where (f.user_id = $1 or f.friend_id = $1) and f.status = 'accepted'
@@ -264,7 +270,7 @@ export default async function LeaguePage({ params, searchParams }) {
         );
         return (
           <section className="podium-card" aria-label="Top three">
-            <span className="podium-note">{view === 'all' ? '🏛️ All-time top three' : daysLeft > 0 ? `⏳ ${daysLeft} day${daysLeft === 1 ? '' : 's'} left · winner crowned Sunday night` : '⏳ Last day · winner crowned tonight'}</span>
+            <span className="podium-note">{view === 'all' ? '🏛️ All-time top three' : view === 'month' ? `📅 ${new Date(monthStart + 'T12:00:00Z').toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' })} so far` : daysLeft > 0 ? `⏳ ${daysLeft} day${daysLeft === 1 ? '' : 's'} left · winner crowned Sunday night` : '⏳ Last day · winner crowned tonight'}</span>
             <div className="podium">
               {spot(p2, 'p2', 58) || <span />}{spot(p1, 'p1', 80)}{spot(p3, 'p3', 52) || <span />}
             </div>
@@ -279,6 +285,7 @@ export default async function LeaguePage({ params, searchParams }) {
             <nav className="seg" aria-label="Period">
               <Link href={href({ view: 'week' })} className={view === 'week' ? 'on' : ''} aria-current={view === 'week' ? 'page' : undefined}>This week</Link>
               {league.handicap_on && <Link href={href({ view: 'handicap' })} className={view === 'handicap' ? 'on' : ''} aria-current={view === 'handicap' ? 'page' : undefined}>Handicap</Link>}
+              <Link href={href({ view: 'month' })} className={view === 'month' ? 'on' : ''} aria-current={view === 'month' ? 'page' : undefined}>This month</Link>
               <Link href={href({ view: 'all' })} className={view === 'all' ? 'on' : ''} aria-current={view === 'all' ? 'page' : undefined}>All time</Link>
             </nav>
           </div>
@@ -306,7 +313,7 @@ export default async function LeaguePage({ params, searchParams }) {
                           : <span className="move down" title={`Down ${r.pos - before[r.user.id]} today`}><span aria-hidden="true">▼</span><span className="sr-only">down {r.pos - before[r.user.id]} today</span></span>
                       )}
                     </td>
-                    <td className="left name"><span className="name-cell"><Avatar name={r.user.display_name} colour={colours[r.user.id]} size={30} /><Link href={`/u/${r.user.username}`}>{r.user.display_name}</Link></span></td>
+                    <td className="left name"><span className="name-cell"><Avatar name={r.user.display_name} colour={colours[r.user.id]} size={30} /><Link href={`/u/${r.user.username}`}>{r.user.display_name}</Link>{view !== 'all' && weekWins[r.user.id] > 0 && <span className="trophies" title={`Won ${weekWins[r.user.id]} week${weekWins[r.user.id] === 1 ? '' : 's'}`}><span aria-hidden="true">👑{weekWins[r.user.id] > 1 ? `×${weekWins[r.user.id]}` : ''}</span><span className="sr-only">, {weekWins[r.user.id]} week{weekWins[r.user.id] === 1 ? '' : 's'} won</span></span>}</span></td>
                     <td>{r.played}</td>
                     {view !== 'handicap' && <td>{r.wins}</td>}
                     {view === 'all'
@@ -368,7 +375,8 @@ export default async function LeaguePage({ params, searchParams }) {
             );
           })()}
           <p className="muted small">
-            {view !== 'all' ? `Week of ${weekLabel(thisWeek)}. Resets every Monday; top on Sunday night wins the week (level on points? most wins takes it). ` : ''}
+            {view === 'month' ? 'Every result this month, added up. Just for bragging: the weekly table still decides who wins each week. ' : ''}
+            {view !== 'all' && view !== 'month' ? `Week of ${weekLabel(thisWeek)}. Resets every Monday; top on Sunday night wins the week (level on points? most wins takes it). ` : ''}
             {view === 'handicap' && <>⚖️ Starts are set every Monday (see How the handicap works). </>}
             {league.handicap_on && view !== 'all' && <>🏆 The <b>{decides === 'handicap' ? 'Handicap' : 'This week'}</b> table decides the weekly winner. </>}
             Each game, each day: 1st {pts[0]} pts, then {league.is_open ? `${pts.slice(1, 5).join(', ')}, then one less per place down to ${pts.at(-1)} for ${pts.length}th` : `${pts.slice(1).join(', ')}, and 1 for playing`}. Today&apos;s games reset at midnight.
@@ -463,6 +471,21 @@ export default async function LeaguePage({ params, searchParams }) {
                             </div>
                           </details>
                         </span>
+                        {gridOf(pastes[s.id]) && <pre className="board-grid" aria-hidden="true">{gridOf(pastes[s.id])}</pre>}
+                        {!league.is_open && <form action={react} className="reacts">
+                          <input type="hidden" name="score" value={s.id} />
+                          <input type="hidden" name="back" value={href({})} />
+                          {REACTIONS.map((e) => {
+                            const r = reacts[s.id]?.[e];
+                            return (
+                              <button key={e} name="emoji" value={e} className={'react' + (r?.mine ? ' on' : '') + (r ? '' : ' empty')}
+                                aria-pressed={!!r?.mine} title={r ? r.who : 'React'}
+                                aria-label={`React ${e} to ${byId[s.user_id].display_name}'s result${r ? `, ${r.n} so far` : ''}`}>
+                                <span aria-hidden="true">{e}</span>{r && <small>{r.n}</small>}
+                              </button>
+                            );
+                          })}
+                        </form>}
                       </li>
                     );
                   })}

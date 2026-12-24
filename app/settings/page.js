@@ -77,6 +77,16 @@ export default async function Settings({ searchParams }) {
             <span>Evening reminder when you&apos;ve still got games to post (once a day)</span></label>
           <label className="check"><input type="checkbox" name="scores" defaultChecked={flags.has('push:scores')} />
             <span>Every time someone in your leagues posts a result</span></label>
+          {[
+            ['nudge', 'When a league-mate reminds you to play'],
+            ['reaction', 'Reactions to your results'],
+            ['chat', 'League chat messages'],
+            ['winner', 'Who won the week, on Monday morning'],
+            ['friend', 'Friend requests'],
+            ['duel', 'Duel challenges and results'],
+          ].map(([k, label]) => (
+            <label className="check" key={k}><input type="checkbox" name={k} defaultChecked={!flags.has(`push:no-${k}`)} /><span>{label}</span></label>
+          ))}
           <Submit className="btn small">Save</Submit>
         </form>
       </section>

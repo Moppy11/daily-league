@@ -7,13 +7,17 @@ import { headers } from 'next/headers';
 import { randomBytes, createHash } from 'node:crypto';
 import { emailEnabled, validEmail, sendEmail, siteUrl, escapeHtml } from '@/lib/email';
 import { q, q1 } from '@/lib/db';
-import { createSession, destroySession, requireUser, userToday, gamesByIds, validZone } from '@/lib/auth';
+import { createSession, destroySession, requireUser, userToday, gamesByIds, validZone, canSee } from '@/lib/auth';
 import { GAMES, parseManual, manualHint, expectedPuzzle, puzzleDate, detectGame } from '@/lib/games';
 import { addDays, todayIn, prettyDate, weekStart, daysBetween } from '@/lib/dates';
 import { notify } from '@/lib/notify';
 import { signFlash } from '@/lib/flash';
+import { REACTIONS } from '@/lib/reactions';
 import { joinOpenLeague, openRank, addToOpen, OPEN_MAX } from '@/lib/open';
-import { scheduleLeagueGames, NOT_REMOVED } from '@/lib/league';
+import { scheduleLeagueGames, NOT_REMOVED, postImpact } from '@/lib/league';
+import { ordinal } from '@/lib/points';
+import { announceNewBadges } from '@/lib/newbadges';
+import { after } from 'next/server';
 import { sendPush } from '@/lib/push';
 import { checkMoments } from '@/lib/moments';
 import { openBallotWeek, ballot, resolveTie, MAX_GAMES } from '@/lib/votes';
@@ -287,6 +291,7 @@ export async function setPushPrefs(fd) {
     : q('delete from user_flags where user_id = $1 and key = $2', [user.id, key]);
   await set('push:no-reminder', !fd.get('reminder'));
   await set('push:scores', !!fd.get('scores'));
+  for (const k of ['chat', 'reaction', 'nudge', 'winner', 'friend', 'duel']) await set(`push:no-${k}`, !fd.get(k));
   ok('/settings', 'Notification settings saved.');
 }
 
@@ -359,8 +364,22 @@ export async function createCustomGame(fd) {
 export async function submitScore(fd) {
   const user = await requireUser();
   const back = safeNext(fd.get('back'));
-  const { game, date, today } = await recordScore(user, fd, back);
-  ok(back, date === today ? `${game.name} score saved.` : `${game.name} score saved for ${prettyDate(date)}.`);
+  const { game, date, today, impacts } = await recordScore(user, fd, back);
+  ok(back, (date === today ? `${game.name} saved.` : `${game.name} saved for ${prettyDate(date)}.`) + impactLine(impacts));
+}
+
+// The one paste box on Today: work out which game it is, then post it as that game.
+export async function submitAny(fd) {
+  const user = await requireUser();
+  const back = safeNext(fd.get('back') || '/');
+  const text = String(fd.get('text') ?? '').slice(0, 2000).trim();
+  if (!text) fail(back, 'Paste a result first: tap Share in the game, then paste here.');
+  const found = detectGame(text);
+  if (!found) fail(back, "That doesn't look like a result from a game we know. Paste it under the game below, or type the score there.");
+  const pf = new FormData();
+  pf.set('game', found.game.id); pf.set('text', text); pf.set('edited', fd.get('edited') ?? '1');
+  const { game, date, today, impacts } = await recordScore(user, pf, back);
+  ok(back, (date === today ? `${game.name} saved.` : `${game.name} saved for ${prettyDate(date)}.`) + impactLine(impacts));
 }
 
 // Check and save a result for this player; on a problem, go back to `back` with the reason.
@@ -452,26 +471,44 @@ async function recordScore(user, fd, back) {
   if (proof) await q(`insert into proofs (score_id, mime, data) values ($1, 'image/jpeg', $2)`, [res[0].id, proof]);
   await q('insert into user_games (user_id, game_id) values ($1, $2) on conflict do nothing', [user.id, id]);
   await q('delete from hidden_games where user_id = $1 and game_id = $2', [user.id, id]); // posting a game turns it back on
-  // Tell league-mates in every league that counts this game.
-  const mates = await q(
-    `select m2.user_id, min(m.league_id) as league_id from league_members m
+  // What it did in each league that counts this game: shown to the player, put in each friends' league chat,
+  // and sent to league-mates with where it stands. (A failure here never loses the saved result.)
+  const leagueRows = await q(
+    `select m.league_id from league_members m
      join league_games g on g.league_id = m.league_id and g.game_id = $2 and ${NOT_REMOVED}
-     join leagues lo on lo.id = m.league_id and not lo.is_open
-     join league_members m2 on m2.league_id = m.league_id and m2.user_id <> $1
-     where m.user_id = $1 group by m2.user_id`,
-    [user.id, id]
-  );
-  const byLeague = {};
-  for (const r of mates) (byLeague[r.league_id] ??= []).push(r.user_id);
-  for (const [leagueId, ids] of Object.entries(byLeague)) {
-    await notify(ids, {
-      kind: 'score', link: `/leagues/${leagueId}`,
-      body: `${user.display_name} posted ${game.name}: ${formatScore(game, score)}${manual ? (text ? ' (not verified)' : ' (entered by hand)') : ''}`,
-    });
+     join leagues lo on lo.id = m.league_id where m.user_id = $1 order by lo.is_open, m.league_id`, [user.id, id]);
+  const impacts = [];
+  for (const { league_id } of leagueRows) {
+    try { const i = await postImpact(league_id, user.id, res[0].id, today); if (i) impacts.push(i); } catch (e) { console.error('impact', e); }
+  }
+  const told = new Set();
+  const mark = manual ? (text ? ' (not verified)' : ' (entered by hand)') : '';
+  for (const i of impacts.filter((x) => !x.league.is_open)) {
+    const place = date === today && i.rank ? ` · ${ordinal(i.rank)} so far` : '';
+    await q(`insert into league_messages (league_id, user_id, kind, body, game_id) values ($1, $2, 'result', $3, $4)`,
+      [i.league.id, user.id, `${formatScore(game, score)}${place}${mark}`, id]);
+    // Each league-mate hears once, from the first league they share.
+    const mates = (await q('select user_id from league_members where league_id = $1 and user_id <> $2', [i.league.id, user.id]))
+      .map((r) => r.user_id).filter((u) => !told.has(u));
+    mates.forEach((u) => told.add(u));
+    await notify(mates, { kind: 'score', link: `/leagues/${i.league.id}`,
+      body: `${user.display_name} posted ${game.name}: ${formatScore(game, score)}${place}${mark}` });
   }
   // Personal bests and worsts, and league records: pop-ups (a failure here never loses the saved result).
   try { await checkMoments(user, game, res[0].id, Number(score), date, today); } catch (e) { console.error('moments', e); }
-  return { game, date, today, score };
+  // New badges are announced in the league chats once the reply has gone (it takes a moment to work out).
+  after(async () => { try { await announceNewBadges(user, today); } catch (e) { console.error('badges', e); } });
+  return { game, date, today, score, impacts };
+}
+
+// "1st in The Group Chat · +10 pts · up 2 places": what a new result did, for the message after posting.
+function impactLine(impacts) {
+  const i = impacts.find((x) => !x.league.is_open) ?? impacts[0];
+  if (!i || !i.rank) return '';
+  const moved = i.was && i.pos && i.was !== i.pos
+    ? (i.pos < i.was ? ` · up ${i.was - i.pos} place${i.was - i.pos === 1 ? '' : 's'} to ${ordinal(i.pos)}` : ` · down to ${ordinal(i.pos)}`)
+    : i.pos ? ` · ${ordinal(i.pos)} this week` : '';
+  return ` ${ordinal(i.rank)} of ${i.of} in ${i.league.name} so far · +${i.points} pts${moved}.`;
 }
 
 /* ---------- the weekly games vote ---------- */
@@ -522,6 +559,25 @@ export async function overrideVote(fd) {
   }
   revalidatePath('/', 'layout');
   ok(path, decision === 'in' ? `${item.game.name} is in next week.` : decision === 'out' ? `${item.game.name} is out next week.` : `${item.game.name} is back to the vote.`);
+}
+
+// "Keep all current games": a yes vote on every game the league plays now (games put forward are left alone).
+export async function keepAllGames(fd) {
+  const user = await requireUser();
+  const id = Number(fd.get('league'));
+  const path = `/leagues/${id}/vote`;
+  const league = await membership(id, user.id);
+  if (!league?.is_member) fail('/leagues', 'You are not in that league.');
+  if (league.is_open) fail(`/leagues/${id}`, 'The open league has no chat, game votes or reminders.');
+  const week = openBallotWeek(await userToday());
+  if (!week) fail(path, 'Voting is open from Friday until Sunday at 11:59pm your time.');
+  const keep = (await ballot(id, week)).filter((i) => i.inNow).map((i) => i.game.id);
+  await q(
+    `insert into game_votes (league_id, week, game_id, user_id, vote) select $1, $2, unnest($3::text[]), $4, true
+     on conflict (league_id, week, game_id, user_id) do update set vote = true, created_at = now()`,
+    [id, week, keep, user.id]);
+  revalidatePath('/', 'layout');
+  ok(path, `You voted to keep all ${keep.length} games.`);
 }
 
 export async function nominateGame(fd) {
@@ -583,6 +639,30 @@ export async function dismissMoment(fd) {
 }
 
 // Laugh at a league's worst-ever result. Its holder hears about every laugh.
+/* ---------- reactions on results ---------- */
+
+// Toggle a reaction on someone's result. Anyone who shares a friends' league with them can react; the owner
+// of the result hears about it once (no pile of alerts for a popular result).
+export async function react(fd) {
+  const user = await requireUser();
+  const scoreId = Number(fd.get('score')), emoji = str(fd, 'emoji');
+  const back = safeNext(str(fd, 'back') || '/');
+  if (!REACTIONS.includes(emoji)) fail(back, 'Pick one of the reactions.');
+  const score = await q1('select s.id, s.user_id, s.game_id, s.play_date::text as play_date from scores s where s.id = $1', [scoreId]);
+  if (!score || !(await canSee(user.id, score.user_id))) fail(back, 'That result isn\'t in one of your leagues.');
+  const removed = await q('delete from reactions where score_id = $1 and user_id = $2 and emoji = $3 returning 1', [scoreId, user.id, emoji]);
+  if (!removed.length) {
+    await q('insert into reactions (score_id, user_id, emoji) values ($1, $2, $3) on conflict do nothing', [scoreId, user.id, emoji]);
+    if (score.user_id !== user.id) {
+      const game = (await gamesByIds([score.game_id]))[score.game_id];
+      await notify([score.user_id], { kind: 'reaction', link: back.split('?')[0], once: true,
+        body: `${user.display_name} reacted ${emoji} to your ${game?.name ?? 'result'}` });
+    }
+  }
+  revalidatePath(back.split('?')[0]);
+  redirect(back);
+}
+
 export async function laughRecord(fd) {
   const user = await requireUser();
   const eventId = Number(fd.get('event'));
@@ -966,6 +1046,9 @@ export async function requestGame(fd) {
   const game = (await gamesByIds([gameId]))[gameId];
   if (!game) fail(path, 'Pick a game to request.');
   if (await q1(`select 1 from league_games g where league_id = $1 and game_id = $2 and ${NOT_REMOVED}`, [id, gameId])) fail(path, `${game.name} already counts in this league.`);
+  // While the games vote is open (Friday to Sunday), asking for a game puts it on the ballot for everyone to vote on,
+  // so there's one way to suggest a game. The rest of the week it goes to the admin as before.
+  if (openBallotWeek(await userToday())) return nominateGame(fd);
   if (await q1(`select 1 from league_messages where league_id = $1 and game_id = $2 and kind = 'request' and status = 'pending'`, [id, gameId])) {
     fail(path, `${game.name} has already been requested.`);
   }
@@ -1017,13 +1100,15 @@ export async function nudge(fd) {
   const game = (await gamesByIds([gameId]))[gameId];
   if (!game || !(await q1(`select 1 from league_games g where league_id = $1 and game_id = $2 and ${NOT_REMOVED}`, [id, gameId]))) fail(path, 'That game is not in this league.');
   const today = await userToday();
-  const body = `Reminder: play today's ${game.name} for ${league.name}`;
+  // Named, so it's a friend asking rather than the app. Still one per game per league a day, whoever sends it.
+  const tail = ` is waiting on your ${game.name} in ${league.name}`;
+  const body = `${user.display_name}${tail}`;
   const targets = await q(
     `select m.user_id from league_members m where m.league_id = $1 and m.user_id <> $2
        and not exists (select 1 from scores s where s.user_id = m.user_id and s.game_id = $3 and s.play_date = $4)
-       and not exists (select 1 from notifications n where n.user_id = m.user_id and n.kind = 'nudge' and n.body = $5
-                       and n.created_at > now() - interval '18 hours')`,
-    [id, user.id, gameId, today, body]
+       and not exists (select 1 from notifications n where n.user_id = m.user_id and n.kind = 'nudge'
+                       and (n.body like '%' || $5 || '%' or n.body = $6) and n.created_at > now() - interval '18 hours')`,
+    [id, user.id, gameId, today, tail, `Reminder: play today's ${game.name} for ${league.name}`]
   );
   await notify(targets.map((r) => r.user_id), { kind: 'nudge', link: '/', body });
   ok(path, targets.length ? `Reminder sent to ${targets.length} player${targets.length === 1 ? '' : 's'}.` : 'Everyone still to play has already been reminded today.');
@@ -1138,13 +1223,10 @@ export async function createDuel(fd) {
   const other = await q1('select id, username, display_name from users where id = $1', [Number(fd.get('opponent'))]);
   const gameId = str(fd, 'game');
   const game = (await gamesByIds([gameId]))[gameId];
-  if (!other || other.id === user.id) fail('/duels', 'Pick a friend to challenge.');
+  if (!other || other.id === user.id) fail('/duels', 'Pick someone to challenge.');
   const back = `/u/${other.username}`;
-  const friends = await q1(
-    `select 1 from friendships where status = 'accepted' and ((user_id = $1 and friend_id = $2) or (user_id = $2 and friend_id = $1))`,
-    [user.id, other.id]
-  );
-  if (!friends || (await blockedBy(other.id, user.id))) fail(back, 'You can only challenge friends.');
+  // Friends, or anyone in one of your friends' leagues.
+  if (!(await canSee(user.id, other.id)) || (await blockedBy(other.id, user.id)) || (await blockedBy(user.id, other.id))) fail(back, 'You can only challenge friends and league-mates.');
   if (!game) fail(back, 'Pick a game for the duel.');
   const today = await userToday();
   const open = await q1(
@@ -1247,7 +1329,7 @@ export async function removeFriend(fd) {
 export async function setVisibility(fd) {
   const user = await requireUser();
   const v = str(fd, 'visibility');
-  if (!['public', 'friends', 'private'].includes(v)) fail(`/u/${user.username}`, 'Pick who can see your stats.');
+  if (!['public', 'mates', 'friends', 'private'].includes(v)) fail(`/u/${user.username}`, 'Pick who can see your stats.');
   await q('update users set stats_visibility = $1 where id = $2', [v, user.id]);
   ok(`/u/${user.username}`, 'Privacy setting saved.');
 }

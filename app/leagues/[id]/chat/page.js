@@ -9,7 +9,9 @@ import { ago } from '@/lib/dates';
 import { postMessage, requestGame, decideRequest, reportMessage, deleteMessage } from '../../../actions';
 import Flash from '../../../Flash';
 import Submit from '../../../Submit';
+import { openBallotWeek } from '@/lib/votes';
 import AutoRefresh from '../../../AutoRefresh';
+import ScrollToEnd from '../../../ScrollToEnd';
 
 export const metadata = { title: 'League chat' };
 
@@ -27,21 +29,28 @@ export default async function Chat({ params, searchParams }) {
     : null;
   if (!league) notFound();
   const isAdmin = league.owner_id === user.id;
+  const voteOpen = !!openBallotWeek(await userToday());
   await ensureRecap(await loadLeague(league.id), weekStart(await userToday()));
 
-  const messages = await q(
+  // The latest 60 messages (or the 60 before ?before=), shown oldest first so the newest sit by the message box.
+  const before = /^\d+$/.test(sp.before ?? '') ? Number(sp.before) : null;
+  const PAGE = 60;
+  const newestFirst = await q(
     `select m.id, m.kind, m.body, m.game_id, m.status, m.created_at, m.user_id, u.display_name, u.username
      from league_messages m join users u on u.id = m.user_id
      where m.league_id = $1 and m.user_id not in (select blocked_id from blocks where user_id = $2)
-     order by m.id desc limit 100`,
-    [league.id, user.id]
+       and ($3::int is null or m.id < $3)
+     order by m.id desc limit ${PAGE}`,
+    [league.id, user.id, before]
   );
+  const messages = [...newestFirst].reverse();
+  const newest = newestFirst[0];
   const reportRows = messages.length
     ? await q('select message_id, count(*) as n, bool_or(user_id = $2) as mine from message_reports where message_id = any($1) group by message_id', [messages.map((m) => m.id), user.id])
     : [];
   const reports = Object.fromEntries(reportRows.map((r) => [r.message_id, r]));
-  if (messages.length) {
-    await q('update league_members set chat_seen_id = $1 where league_id = $2 and user_id = $3', [messages[0].id, league.id, user.id]);
+  if (newest && !before) {
+    await q('update league_members set chat_seen_id = greatest(chat_seen_id, $1) where league_id = $2 and user_id = $3', [newest.id, league.id, user.id]);
     await q(`update notifications set read_at = now() where user_id = $1 and kind = 'chat' and link = $2 and read_at is null`, [user.id, `/leagues/${league.id}/chat`]);
   }
 
@@ -52,7 +61,7 @@ export default async function Chat({ params, searchParams }) {
 
   return (
     <>
-      <AutoRefresh league={league.id} last={messages.length ? Number(messages[0].id) : 0} />
+      {!before && <AutoRefresh league={league.id} last={newest ? Number(newest.id) : 0} />}
       <div className="headline">
         <div>
           <h1>{league.name}</h1>
@@ -68,15 +77,32 @@ export default async function Chat({ params, searchParams }) {
 
       <div className="cols">
         <div>
-          <form action={postMessage} className="card row chat-form">
-            <input type="hidden" name="league" value={league.id} />
-            <input className="grow" name="body" required maxLength={500} placeholder="Message your league" aria-label="Message" autoComplete="off" />
-            <Submit>Send</Submit>
-          </form>
+          {newestFirst.length === PAGE && (
+            <p className="older"><Link href={`/leagues/${league.id}/chat?before=${messages[0].id}`} prefetch={false}>↑ Load older messages</Link></p>
+          )}
+          {before && <p className="older"><Link href={`/leagues/${league.id}/chat`}>↓ Back to the latest</Link></p>}
           {messages.length === 0 && <p className="muted">No messages yet. Say hello.</p>}
           <div className="chat" role="log" aria-label="Messages">
             {messages.map((m) => {
               const mine = m.user_id === user.id;
+              if (m.kind === 'result') {
+                const game = known[m.game_id];
+                return (
+                  <p className="chat-result" key={m.id}>
+                    <span aria-hidden="true">{game?.emoji ?? '🎲'}</span>{' '}
+                    {mine ? 'You' : <Link className="player" href={`/u/${m.username}`}>{m.display_name}</Link>} posted <b>{game?.name ?? 'a result'}</b> {m.body}
+                    <small className="muted"> · {ago(m.created_at)}</small>
+                  </p>
+                );
+              }
+              if (m.kind === 'badge') {
+                return (
+                  <p className="chat-result chat-badge" key={m.id}>
+                    🎖️ {mine ? 'You' : <Link className="player" href={`/u/${m.username}`}>{m.display_name}</Link>} earned a badge: <b>{m.body}</b>
+                    <small className="muted"> · {ago(m.created_at)}</small>
+                  </p>
+                );
+              }
               if (m.kind === 'recap') {
                 return (
                   <div className="card recap" key={m.id}>
@@ -125,16 +151,28 @@ export default async function Chat({ params, searchParams }) {
                     {m.user_id === league.owner_id && ' · admin'} · {ago(m.created_at)}
                   </small>
                   <p>{m.body}</p>
-                  <form className="msg-tools">
-                    <input type="hidden" name="message" value={m.id} />
-                    {isAdmin && reports[m.id] && <small className="queried">⚑ Reported by {reports[m.id].n}</small>}
-                    {!mine && !reports[m.id]?.mine && <button className="link" formAction={reportMessage} aria-label={`Report message from ${m.display_name ?? 'this player'}`}>Report</button>}
-                    {(mine || isAdmin) && <button className="link" formAction={deleteMessage}>Delete</button>}
-                  </form>
+                  {isAdmin && reports[m.id] && <small className="queried">⚑ Reported by {reports[m.id].n}</small>}
+                  {((!mine && !reports[m.id]?.mine) || mine || isAdmin) && (
+                    <details className="msg-menu">
+                      <summary aria-label={`Options for ${mine ? 'your' : `${m.display_name}'s`} message`}>⋯</summary>
+                      <form className="msg-tools">
+                        <input type="hidden" name="message" value={m.id} />
+                        {!mine && !reports[m.id]?.mine && <button className="link" formAction={reportMessage}>Report</button>}
+                        {(mine || isAdmin) && <button className="link" formAction={deleteMessage}>Delete</button>}
+                      </form>
+                    </details>
+                  )}
                 </div>
               );
             })}
+            <span id="chat-end" />
           </div>
+          <form action={postMessage} className="card row chat-form chat-form-bottom">
+            <input type="hidden" name="league" value={league.id} />
+            <input className="grow" name="body" required maxLength={500} placeholder="Message your league" aria-label="Message" autoComplete="off" />
+            <Submit>Send</Submit>
+          </form>
+          {!before && <ScrollToEnd />}
         </div>
 
         <div>
@@ -148,7 +186,9 @@ export default async function Chat({ params, searchParams }) {
               </p>
             ) : (
               <>
-                <p className="muted">Only the admin ({league.admin}) can change which games count. Ask them to add one and it will appear in the chat.</p>
+                <p className="muted">{voteOpen
+                  ? <>The games vote is open, so a game you ask for goes on the <Link href={`/leagues/${league.id}/vote`}>ballot</Link> for everyone to vote on.</>
+                  : <>Only the admin ({league.admin}) can change which games count. Ask them to add one and it will appear in the chat. From Friday to Sunday, games go to the <Link href={`/leagues/${league.id}/vote`}>games vote</Link> instead.</>}</p>
                 <form action={requestGame} className="row">
                   <input type="hidden" name="league" value={league.id} />
                   <select name="game" className="grow" aria-label="Game to request" required>

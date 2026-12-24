@@ -7,12 +7,13 @@ import { formatScore } from '@/lib/games';
 import { addDays, prettyDate, weekStart } from '@/lib/dates';
 import { loadLeague } from '@/lib/league';
 import { standings, withPositions } from '@/lib/points';
-import { respondInvite } from './actions';
+import { respondInvite, submitAny } from './actions';
 import { Medal, Avatar, avatarColours, Bar, ordinal } from './ui';
 import Flash from './Flash';
 import ProofUpload from './ProofUpload';
 import ProofLink from './ProofLink';
 import ScoreForm from './ScoreForm';
+import PasteBox from './PasteBox';
 import Submit from './Submit';
 import WeeklyRecap from './WeeklyRecap';
 import LeagueCarousel from './LeagueCarousel';
@@ -155,6 +156,13 @@ export default async function Home({ searchParams }) {
       <div className="cols today">
       <div>
       <h2>Today&apos;s games</h2>
+      {remaining > 0 && (
+        <form action={submitAny} className="card stack quick-post">
+          <input type="hidden" name="back" value="/" />
+          <PasteBox placeholder={'Paste any result here, from any game\n(tap Share in the game first)'} label="Paste a result from any game" rows={2} required />
+          <Submit className="btn primary">Post result</Submit>
+        </form>
+      )}
       {games.length > 0 && (
         <div className="today-progress" role="progressbar" aria-label="Today's games posted" aria-valuemin={0} aria-valuemax={games.length} aria-valuenow={games.length - remaining}>
           <Bar pct={((games.length - remaining) / games.length) * 100} tone="grad" />

@@ -1076,3 +1076,32 @@ legend { float: left; width: 100%; padding: 0; margin-bottom: 8px; } legend + * 
 .tt-chips { flex-wrap: wrap; overflow: visible; }
 .top-settings { margin-left: 0; } .top-settings.on { background: var(--ink); }
 .copy-manual { display: grid; gap: 4px; width: 100%; margin-top: 8px; color: var(--muted); }
+
+/* ---- league board: emoji grids and reactions ---- */
+.board-grid { margin: 4px 0 0 64px; font: 1rem/1.15 system-ui, 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif; letter-spacing: 1px; white-space: pre; overflow-x: auto; background: none; padding: 0; }
+.reacts { display: flex; gap: 4px; margin: 4px 0 2px 64px; flex-wrap: wrap; }
+.react { display: inline-flex; align-items: center; gap: 3px; min-height: 30px; padding: 2px 9px; border-radius: 999px; border: 0; background: var(--field); font-size: .95rem; cursor: pointer; color: var(--text); }
+.react small { font-weight: 700; font-size: .78rem; }
+.react.empty { opacity: .55; } .react.empty:hover, .react.empty:focus-visible { opacity: 1; }
+.react.on { background: var(--soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
+@media (max-width: 480px) { .board-grid, .reacts { margin-left: 34px; } }
+
+/* ---- chat: newest at the bottom, results as short lines, options in a menu ---- */
+.chat { display: flex; flex-direction: column; gap: 8px; }
+.chat-result { margin: 0; padding: 6px 12px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 7%, transparent); font-size: .9rem; align-self: center; text-align: center; max-width: 100%; }
+.older { text-align: center; margin: 4px 0 10px; font-size: .9rem; }
+.chat-form-bottom { position: sticky; bottom: calc(80px + env(safe-area-inset-bottom)); z-index: 5; margin-top: 12px; }
+@media (min-width: 1024px) { .chat-form-bottom { bottom: 12px; } }
+.msg { position: relative; }
+.msg-menu { position: absolute; top: 4px; right: 6px; }
+.msg-menu > summary { list-style: none; cursor: pointer; padding: 0 8px; min-height: 28px; display: grid; place-items: center; border-radius: 999px; color: inherit; opacity: .7; font-weight: 700; }
+.msg-menu > summary::-webkit-details-marker { display: none; }
+.msg-menu[open] .msg-tools { position: absolute; right: 0; top: 30px; z-index: 6; display: grid; gap: 2px; padding: 6px; border-radius: 12px; background: var(--solid); box-shadow: var(--shadow); min-width: 110px; }
+.msg-menu .msg-tools .link { color: var(--text); text-align: left; padding: 6px 10px; }
+.quick-post { margin-bottom: 14px; } .quick-post .btn { align-self: flex-start; }
+.trophies { margin-left: 5px; font-size: .8rem; white-space: nowrap; }
+.badge-progress { color: var(--accent); font-size: .85em; }
+.vote-top { align-items: center; gap: 10px; flex-wrap: wrap; }
+#chat-end { display: block; height: 1px; scroll-margin-bottom: calc(190px + env(safe-area-inset-bottom)); }
+@media (min-width: 1024px) { #chat-end { scroll-margin-bottom: 110px; } }
+.board-grid { font-size: .8rem; letter-spacing: 0; }

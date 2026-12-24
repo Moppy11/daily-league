@@ -40,7 +40,7 @@ export default async function Duels({ searchParams }) {
   return (
     <>
       <h1>Duels</h1>
-      <p className="muted">One game, one friend, seven days. Each day you both post, the better result takes the day. Start one from a friend&apos;s profile.</p>
+      <p className="muted">One game, one friend or league-mate, seven days. Each day you both post, the better result takes the day. Start one from their profile.</p>
       <Flash sp={sp} />
 
       {pending.length > 0 && <h2>Challenges</h2>}
@@ -61,7 +61,7 @@ export default async function Duels({ searchParams }) {
       </div>
 
       <h2>In play</h2>
-      {live.length === 0 && <p className="muted">No duels running. <Link href="/friends">Pick a friend</Link> and challenge them from their profile.</p>}
+      {live.length === 0 && <p className="muted">No duels running. Open a friend&apos;s or league-mate&apos;s profile (tap their name in a league) and challenge them.</p>}
       <div className="list">
         {live.map((r) => (
           <Link href={`/u/${r.them.user}`} className="card list-row" key={r.d.id}>
