@@ -6,7 +6,7 @@ import { ago } from '@/lib/dates';
 
 export const metadata = { title: 'Alerts' };
 
-const ICON = { score: '📊', chat: '💬', request: '🎮', nudge: '⏰', friend: '👥', join: '🏆', invite: '✉️', account: '🔑', duel: '⚔️', flag: '⚑', admin: '🛠️', laugh: '😂', reaction: '🔥', winner: '👑' };
+const ICON = { score: '📊', chat: '💬', request: '🎮', nudge: '⏰', friend: '👥', join: '🏆', invite: '✉️', account: '🔑', duel: '⚔️', flag: '⚑', admin: '🛠️', laugh: '😂', winner: '👑', badge: '🎖️' };
 
 export default async function Notifications() {
   const user = await requireUser('/notifications');

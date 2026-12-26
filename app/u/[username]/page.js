@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { q, q1 } from '@/lib/db';
 import Link from 'next/link';
-import { getUser, userToday, gamesByIds, canSeeStats, relationship, validZone, canSee } from '@/lib/auth';
+import { getUser, userToday, gamesByIds, canSeeStats, relationship, validZone, areMates } from '@/lib/auth';
 import { formatScore, formatAvg } from '@/lib/games';
 import { addDays, prettyDate, weekStart } from '@/lib/dates';
 import { loadLeague } from '@/lib/league';
@@ -57,7 +57,7 @@ export default async function Profile({ params, searchParams }) {
   if (!person) notFound();
   const self = viewer?.id === person.id;
   const rel = viewer ? await relationship(viewer.id, person.id) : 'none';
-  const canDuel = !!viewer && viewer.id !== person.id && (rel === 'friends' || await canSee(viewer.id, person.id));
+  const canDuel = !!viewer && viewer.id !== person.id && (await areMates(viewer.id, person.id));
   const back = `/u/${person.username}`;
   const blocked = viewer && !self ? !!(await q1('select 1 from blocks where user_id = $1 and blocked_id = $2', [viewer.id, person.id])) : false;
   const head = (streak) => (

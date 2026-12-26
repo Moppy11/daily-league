@@ -129,6 +129,13 @@ export default async function Home({ searchParams }) {
         ))}
       </div>
       <Flash sp={sp} />
+      {remaining > 0 && (
+        <form action={submitAny} className="card stack quick-post">
+          <input type="hidden" name="back" value="/" />
+          <PasteBox placeholder={'Paste any result here, from any game\n(tap Share in the game first)'} label="Paste a result from any game" rows={2} required />
+          <Submit className="btn primary">Post result</Submit>
+        </form>
+      )}
       {pushMoved && <PushMove publicKey={(await vapidKeys()).publicKey} />}
       {cards.length > 0 && <LeagueCarousel cards={cards} />}
       {recaps.map(({ l, recap }) => <WeeklyRecap key={l.league.id} recap={recap} league={l.league} me={user.id} dismiss showLink />)}
@@ -156,20 +163,12 @@ export default async function Home({ searchParams }) {
       <div className="cols today">
       <div>
       <h2>Today&apos;s games</h2>
-      {remaining > 0 && (
-        <form action={submitAny} className="card stack quick-post">
-          <input type="hidden" name="back" value="/" />
-          <PasteBox placeholder={'Paste any result here, from any game\n(tap Share in the game first)'} label="Paste a result from any game" rows={2} required />
-          <Submit className="btn primary">Post result</Submit>
-        </form>
-      )}
       {games.length > 0 && (
         <div className="today-progress" role="progressbar" aria-label="Today's games posted" aria-valuemin={0} aria-valuemax={games.length} aria-valuenow={games.length - remaining}>
           <Bar pct={((games.length - remaining) / games.length) * 100} tone="grad" />
           <small className="muted" aria-hidden="true">{games.length - remaining} of {games.length} posted</small>
         </div>
       )}
-      {games.length > 0 && <p className="muted small quick"><Link href="/share">Quick paste: drop in any result and we&apos;ll work out the game →</Link></p>}
       {games.length === 0 && (
         <div className="card empty">
           <p>You haven&apos;t added any games yet.</p>
@@ -195,7 +194,7 @@ export default async function Home({ searchParams }) {
           );
         })}
       </div>
-      {games.length > 0 && <p className="muted small">Scores lock once posted and can only be posted for today&apos;s puzzle.</p>}
+      {games.length > 0 && <p className="muted small">Scores lock once posted. Post today&apos;s puzzle (yesterday&apos;s is fine early the next morning).</p>}
 
       </div>
       <div>

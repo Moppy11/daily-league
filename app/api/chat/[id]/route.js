@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(_req, { params }) {
   const { id } = await params;
   const user = await getUser();
-  if (!user || !/^\d+$/.test(id)) return Response.json({ last: null }, { status: 404 });
+  if (!user || !/^\d{1,9}$/.test(id)) return Response.json({ last: null }, { status: 404 });
   const row = await q1(
     `select coalesce((select max(id) from league_messages where league_id = $1), 0) as last
      from league_members where league_id = $1 and user_id = $2`, [Number(id), user.id]);

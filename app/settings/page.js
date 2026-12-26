@@ -79,7 +79,6 @@ export default async function Settings({ searchParams }) {
             <span>Every time someone in your leagues posts a result</span></label>
           {[
             ['nudge', 'When a league-mate reminds you to play'],
-            ['reaction', 'Reactions to your results'],
             ['chat', 'League chat messages'],
             ['winner', 'Who won the week, on Monday morning'],
             ['friend', 'Friend requests'],

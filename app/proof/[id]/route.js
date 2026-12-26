@@ -5,7 +5,7 @@ import { getUser, canSee } from '@/lib/auth';
 export async function GET(_req, { params }) {
   const { id } = await params;
   const user = await getUser();
-  if (!user || !/^\d+$/.test(id)) return new Response('Not found', { status: 404 });
+  if (!user || !/^\d{1,9}$/.test(id)) return new Response('Not found', { status: 404 });
   const row = await q1('select p.mime, p.data, s.user_id from proofs p join scores s on s.id = p.score_id where p.score_id = $1', [Number(id)]);
   if (!row || !(await canSee(user.id, row.user_id))) return new Response('Not found', { status: 404 });
   return new Response(row.data, {

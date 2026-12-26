@@ -22,7 +22,7 @@ export default function VotePrompt({ prompts }) {
           {prompts.length === 1
             ? `${first.left} of ${first.total} games still need your vote.`
             : `${prompts.map((p) => p.name).join(', ')} all have games waiting for your vote.`}
-          {' '}Try any game you don&apos;t know first, so the vote is fair. Two &quot;no&quot; votes and a game is out next week. Voting closes Sunday at 11:59pm your time.
+          {' '}Try any game you don&apos;t know first, so the vote is fair. Enough &quot;no&quot; votes (about a third of the league) and a game is out next week. Voting closes Sunday at 11:59pm your time.
         </p>
         <div className="row moment-actions">
           <Link className="btn primary" href={`/leagues/${first.id}/vote`}>Vote now</Link>

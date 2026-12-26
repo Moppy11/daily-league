@@ -8,7 +8,7 @@ import { strengthFor, STRENGTH, STRENGTH_FROM, BASELINE_DAYS, BASELINE_FROM } fr
 import { weeklyWinners, weeklyWinCounts, leagueRecords, weekRecap, bestWorstLabels } from '@/lib/records';
 import WeeklyRecap from '@/app/WeeklyRecap';
 import { recentRecords } from '@/lib/moments';
-import { openBallotWeek } from '@/lib/votes';
+import { openBallotWeek, noLimit } from '@/lib/votes';
 import { loadLeague, ensureRecap } from '@/lib/league';
 import { standings, withPositions, rankDay, POINTS, OPEN_POINTS } from '@/lib/points';
 import { inviteFriend, leaveLeague, setLeagueGames, nudge, manageMember, queryScore, keepScore, removeScore, lastScore, restoreScore, laughRecord } from '../../actions';
@@ -27,7 +27,7 @@ export async function generateMetadata({ params }) {
   const { id } = await params;
   const { getUser } = await import('@/lib/auth');
   const user = await getUser();
-  const l = user && /^\d+$/.test(id) ? await q1(
+  const l = user && /^\d{1,9}$/.test(id) ? await q1(
     'select l.name from leagues l join league_members m on m.league_id = l.id and m.user_id = $2 where l.id = $1', [Number(id), user.id]) : null;
   return { title: l ? l.name : 'League', robots: { index: false } };
 }
@@ -38,7 +38,7 @@ export default async function LeaguePage({ params, searchParams }) {
   const user = await requireUser(`/leagues/${id}`);
   // Members only: check before loading, so a non-member neither sees the league's name nor sets off its
   // vote and practice-player updates.
-  const member = /^\d+$/.test(id) && await q1(
+  const member = /^\d{1,9}$/.test(id) && await q1(
     'select 1 from league_members where league_id = $1 and user_id = $2', [Number(id), user.id]);
   if (!member) return <section className="card narrow"><h1>League not found</h1><p>Either it doesn&apos;t exist or you&apos;re not in it. If a friend runs it, ask them for the invite link.</p></section>;
   const data = await loadLeague(Number(id), await userToday());
@@ -245,7 +245,7 @@ export default async function LeaguePage({ params, searchParams }) {
       })()}
       {!league.is_open && members.length >= 2 && openBallotWeek(today) && (
         <Link href={`${base}/vote`} className="card notice">
-          <span>🗳️ <b>Vote on next week&apos;s games.</b> Open until Sunday 11:59pm your time. Two &quot;no&quot; votes and a game is out.</span>
+          <span>🗳️ <b>Vote on next week&apos;s games.</b> Open until Sunday 11:59pm your time. {noLimit(members.length)} &quot;no&quot; votes and a game is out.</span>
           <span>→</span>
         </Link>
       )}
@@ -301,7 +301,7 @@ export default async function LeaguePage({ params, searchParams }) {
                 {table.map((r) => (
                   <tr key={r.user.id} className={r.user.id === user.id ? 'me' : ''}>
                     <td className="pos-cell">
-                      {r.pos}
+                      {inView.length ? r.pos : <span className="muted" title="Nobody has scored yet">–</span>}
                       {anyToday && (startedBefore || view === 'handicap') && before[r.user.id] !== undefined && before[r.user.id] !== r.pos && (
                         before[r.user.id] > r.pos
                           ? <span className="move up" title={`Up ${before[r.user.id] - r.pos} today`}><span aria-hidden="true">▲</span><span className="sr-only">up {before[r.user.id] - r.pos} today</span></span>
@@ -373,7 +373,7 @@ export default async function LeaguePage({ params, searchParams }) {
             {view === 'month' ? 'Every result this month, added up. Just for bragging: the weekly table still decides who wins each week. ' : ''}
             {view !== 'all' && view !== 'month' ? `Week of ${weekLabel(thisWeek)}. Resets every Monday; top on Sunday night wins the week (level on points? most wins takes it). ` : ''}
             {view === 'handicap' && <>⚖️ Starts are set every Monday (see How the handicap works). </>}
-            {league.handicap_on && view !== 'all' && <>🏆 The <b>{decides === 'handicap' ? 'Handicap' : 'This week'}</b> table decides the weekly winner. </>}
+            {league.handicap_on && view !== 'all' && view !== 'month' && <>🏆 The <b>{decides === 'handicap' ? 'Handicap' : 'This week'}</b> table decides the weekly winner. </>}
             Each game, each day: 1st {pts[0]} pts, then {league.is_open ? `${pts.slice(1, 5).join(', ')}, then one less per place down to ${pts.at(-1)} for ${pts.length}th` : `${pts.slice(1).join(', ')}, and 1 for playing`}. Today&apos;s games reset at midnight.
             {' '}Results count from the day you joined. {rules.join(' ')}
           </p>

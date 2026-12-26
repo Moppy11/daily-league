@@ -12,6 +12,7 @@ import Submit from '../../../Submit';
 import { openBallotWeek } from '@/lib/votes';
 import AutoRefresh from '../../../AutoRefresh';
 import ScrollToEnd from '../../../ScrollToEnd';
+import MenuCloser from '../../../MenuCloser';
 
 export const metadata = { title: 'League chat' };
 
@@ -19,7 +20,7 @@ export default async function Chat({ params, searchParams }) {
   const { id } = await params;
   const sp = await searchParams;
   const user = await requireUser(`/leagues/${id}/chat`);
-  const league = /^\d+$/.test(id)
+  const league = /^\d{1,9}$/.test(id)
     ? await q1(
         `select l.id, l.name, l.owner_id, u.display_name as admin from leagues l
          join users u on u.id = l.owner_id
@@ -33,7 +34,7 @@ export default async function Chat({ params, searchParams }) {
   await ensureRecap(await loadLeague(league.id), weekStart(await userToday()));
 
   // The latest 60 messages (or the 60 before ?before=), shown oldest first so the newest sit by the message box.
-  const before = /^\d+$/.test(sp.before ?? '') ? Number(sp.before) : null;
+  const before = /^\d{1,9}$/.test(sp.before ?? '') ? Number(sp.before) : null;
   const PAGE = 60;
   const newestFirst = await q(
     `select m.id, m.kind, m.body, m.game_id, m.status, m.created_at, m.user_id, u.display_name, u.username
@@ -44,6 +45,9 @@ export default async function Chat({ params, searchParams }) {
     [league.id, user.id, before]
   );
   const messages = [...newestFirst].reverse();
+  // Only offer older messages if there are some.
+  const hasOlder = newestFirst.length === PAGE && !!(await q1(
+    'select 1 from league_messages where league_id = $1 and id < $2 limit 1', [league.id, newestFirst[PAGE - 1].id]));
   const newest = newestFirst[0];
   const reportRows = messages.length
     ? await q('select message_id, count(*) as n, bool_or(user_id = $2) as mine from message_reports where message_id = any($1) group by message_id', [messages.map((m) => m.id), user.id])
@@ -51,7 +55,7 @@ export default async function Chat({ params, searchParams }) {
   const reports = Object.fromEntries(reportRows.map((r) => [r.message_id, r]));
   if (newest && !before) {
     await q('update league_members set chat_seen_id = greatest(chat_seen_id, $1) where league_id = $2 and user_id = $3', [newest.id, league.id, user.id]);
-    await q(`update notifications set read_at = now() where user_id = $1 and kind = 'chat' and link = $2 and read_at is null`, [user.id, `/leagues/${league.id}/chat`]);
+    await q(`update notifications set read_at = now() where user_id = $1 and kind in ('chat', 'winner') and link = $2 and read_at is null`, [user.id, `/leagues/${league.id}/chat`]);
   }
 
   const inLeague = new Set((await q('select game_id from league_games g where league_id = $1 and (g.removed_on is null or g.removed_on > current_date)', [league.id])).map((r) => r.game_id));
@@ -77,7 +81,7 @@ export default async function Chat({ params, searchParams }) {
 
       <div className="cols">
         <div>
-          {newestFirst.length === PAGE && (
+          {hasOlder && (
             <p className="older"><Link href={`/leagues/${league.id}/chat?before=${messages[0].id}`} prefetch={false}>↑ Load older messages</Link></p>
           )}
           {before && <p className="older"><Link href={`/leagues/${league.id}/chat`}>↓ Back to the latest</Link></p>}
@@ -98,7 +102,7 @@ export default async function Chat({ params, searchParams }) {
               if (m.kind === 'badge') {
                 return (
                   <p className="chat-result chat-badge" key={m.id}>
-                    🎖️ {mine ? 'You' : <Link className="player" href={`/u/${m.username}`}>{m.display_name}</Link>} earned a badge: <b>{m.body}</b>
+                    🎖️ {mine ? 'You' : <Link className="player" href={`/u/${m.username}`}>{m.display_name}</Link>} earned {m.body.includes(':') ? 'a badge' : 'badges'}: <b>{m.body}</b>
                     <small className="muted"> · {ago(m.created_at)}</small>
                   </p>
                 );
@@ -157,8 +161,8 @@ export default async function Chat({ params, searchParams }) {
                       <summary aria-label={`Options for ${mine ? 'your' : `${m.display_name}'s`} message`}>⋯</summary>
                       <form className="msg-tools">
                         <input type="hidden" name="message" value={m.id} />
-                        {!mine && !reports[m.id]?.mine && <button className="link" formAction={reportMessage}>Report</button>}
-                        {(mine || isAdmin) && <button className="link" formAction={deleteMessage}>Delete</button>}
+                        {!mine && !reports[m.id]?.mine && <Submit className="link" formAction={reportMessage} confirm="Tap again to report">Report</Submit>}
+                        {(mine || isAdmin) && <Submit className="link" formAction={deleteMessage} confirm="Tap again to delete">Delete</Submit>}
                       </form>
                     </details>
                   )}
@@ -173,6 +177,7 @@ export default async function Chat({ params, searchParams }) {
             <Submit>Send</Submit>
           </form>
           {!before && <ScrollToEnd />}
+          <MenuCloser />
         </div>
 
         <div>
@@ -191,7 +196,8 @@ export default async function Chat({ params, searchParams }) {
                   : <>Only the admin ({league.admin}) can change which games count. Ask them to add one and it will appear in the chat. From Friday to Sunday, games go to the <Link href={`/leagues/${league.id}/vote`}>games vote</Link> instead.</>}</p>
                 <form action={requestGame} className="row">
                   <input type="hidden" name="league" value={league.id} />
-                  <select name="game" className="grow" aria-label="Game to request" required>
+                  <select name="game" className="grow" aria-label="Game to request" required defaultValue="">
+                    <option value="" disabled>Pick a game…</option>
                     {requestable.map((g) => <option key={g.id} value={g.id}>{g.emoji} {g.name}</option>)}
                   </select>
                   <Submit>Request</Submit>

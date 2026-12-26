@@ -15,7 +15,7 @@ export default async function VotePage({ params, searchParams }) {
   const { id } = await params;
   const sp = await searchParams;
   const user = await requireUser(`/leagues/${id}/vote`);
-  if (!/^\d+$/.test(id)) notFound();
+  if (!/^\d{1,9}$/.test(id)) notFound();
   const league = await q1(
     `select l.id, l.name, l.owner_id from leagues l join league_members m on m.league_id = l.id and m.user_id = $2 where l.id = $1 and not l.is_open`, [Number(id), user.id]);
   if (!league) notFound();
@@ -28,7 +28,7 @@ export default async function VotePage({ params, searchParams }) {
   const isAdmin = league.owner_id === user.id;
   const players = (await q1('select count(*)::int as n from league_members where league_id = $1', [league.id])).n;
   const NO = noLimit(players);
-  const keepable = items.filter((i) => i.inNow && i.mine !== true);
+  const keepable = items.filter((i) => i.inNow && i.mine === null);
 
   return (
     <>
@@ -83,7 +83,7 @@ export default async function VotePage({ params, searchParams }) {
             {keepable.length > 0 && (
               <form action={keepAllGames}>
                 <input type="hidden" name="league" value={league.id} />
-                <Submit className="btn small">👍 Keep all current games</Submit>
+                <Submit className="btn small">👍 Yes to all current games I haven&apos;t voted on</Submit>
               </form>
             )}
           </div>
@@ -107,10 +107,10 @@ export default async function VotePage({ params, searchParams }) {
                 <form action={castVote} className="row vote-buttons">
                   <input type="hidden" name="league" value={league.id} />
                   <input type="hidden" name="game" value={i.game.id} />
-                  <Submit className={'btn small ' + (i.mine === true ? 'primary' : '')} name="vote" value="yes" aria-pressed={i.mine === true}>
+                  <Submit className={'btn small ' + (i.mine === true ? 'primary' : '')} name="vote" value="yes" aria-pressed={i.mine === true} aria-label={`Yes to ${i.game.name}`}>
                     👍 {i.mine === true ? 'Yes (your vote)' : i.mine === false ? 'Change to yes' : 'Yes, keep / add it'}
                   </Submit>
-                  <Submit className={'btn small ' + (i.mine === false ? 'danger-on' : 'danger')} name="vote" value="no" aria-pressed={i.mine === false}>
+                  <Submit className={'btn small ' + (i.mine === false ? 'danger-on' : 'danger')} name="vote" value="no" aria-pressed={i.mine === false} aria-label={`No to ${i.game.name}`}>
                     👎 {i.mine === false ? 'No (your vote)' : i.mine === true ? 'Change to no' : 'No'}
                   </Submit>
                 </form>
