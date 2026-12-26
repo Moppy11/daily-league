@@ -551,3 +551,10 @@ test('Chartered, Dartle and Peakle share texts', () => {
   assert.equal(detectGame('Peakle #55 ⛰️ 9 steps (1,200 m)\n🟩🟩🟩🟩🟥'), null);
   assert.equal(expectedPuzzle(builtin('peakle'), '2026-12-02'), 55);
 });
+
+test('games vote: a new game needs more yes than no votes; current games stay unless vetoed', async () => {
+  const { voteOutcome } = await import('../lib/voterules.js');
+  const g = (id, yes, no, inNow) => ({ game: { id }, yes, no, inNow });
+  const r = voteOutcome([g('kept', 0, 1, true), g('newNoVotes', 0, 0, false), g('newTie', 1, 1, false), g('newWanted', 2, 1, false)], 10, 3);
+  assert.deepEqual([r.inIds.sort(), r.outIds.sort()], [['kept', 'newWanted'], ['newNoVotes', 'newTie']]);
+});

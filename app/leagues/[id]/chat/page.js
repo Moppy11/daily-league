@@ -192,7 +192,7 @@ export default async function Chat({ params, searchParams }) {
             ) : (
               <>
                 <p className="muted">{voteOpen
-                  ? <>The games vote is open, so a game you ask for goes on the <Link href={`/leagues/${league.id}/vote`}>ballot</Link> for everyone to vote on.</>
+                  ? <>The games vote is open, so a game you ask for goes on the <Link href={`/leagues/${league.id}/vote`}>ballot</Link> for everyone to vote on. It joins next week if more people vote yes than no.</>
                   : <>Only the admin ({league.admin}) can change which games count. Ask them to add one and it will appear in the chat. From Friday to Sunday, games go to the <Link href={`/leagues/${league.id}/vote`}>games vote</Link> instead.</>}</p>
                 <form action={requestGame} className="row">
                   <input type="hidden" name="league" value={league.id} />

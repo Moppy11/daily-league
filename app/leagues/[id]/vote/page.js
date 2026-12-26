@@ -117,7 +117,7 @@ export default async function VotePage({ params, searchParams }) {
                 {(
                   <p className="small muted">
                     So far {i.yes} yes, {i.no} no
-                    {!i.decision && i.no >= NO ? <b className="vote-out"> · out next week as it stands</b> : ''}
+                    {!i.decision && (i.no >= NO || (!i.inNow && i.yes <= i.no)) ? <b className="vote-out"> · {i.inNow ? 'out' : 'not in'} next week as it stands</b> : ''}
                   </p>
                 )}
                 {isAdmin && (
@@ -144,7 +144,7 @@ export default async function VotePage({ params, searchParams }) {
             </select>
             <Submit className="btn">Add to the vote</Submit>
           </form>
-          <p className="muted small">A game put forward joins next week unless {NO} or more people vote no, and as long as it makes the top {MAX_GAMES}.</p>
+          <p className="muted small">A game put forward joins next week if it gets more yes votes than no votes (and fewer than {NO} no votes), as long as it makes the top {MAX_GAMES}.</p>
         </>
       )}
     </>
