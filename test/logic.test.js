@@ -558,3 +558,9 @@ test('games vote: a new game needs more yes than no votes; current games stay un
   const r = voteOutcome([g('kept', 0, 1, true), g('newNoVotes', 0, 0, false), g('newTie', 1, 1, false), g('newWanted', 2, 1, false)], 10, 3);
   assert.deepEqual([r.inIds.sort(), r.outIds.sort()], [['kept', 'newWanted'], ['newNoVotes', 'newTie']]);
 });
+
+test('Size It Up: the Dec 2026 share with the number on the title line', async () => {
+  const { detectGame } = await import('../lib/games.js');
+  const f = detectGame('Size It Up #141\n\nScore: 334/500\n\n🟥🟥🟥⬜⬜ 61\n🟥🟥⬜⬜⬜ 46\n🟥🟥🟥🟥⬜ 82\n🟥🟥🟥🟥⬜ 89\n🟥🟥🟥⬜⬜ 56\n\nhttps://magnitudle.com/size-it-up');
+  assert.deepEqual([f.game.id, f.puzzleNo, f.score], ['size-it-up', 141, 334]);
+});
